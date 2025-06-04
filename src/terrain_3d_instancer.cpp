@@ -53,6 +53,7 @@ void Terrain3DInstancer::_process_updates() {
 		}
 		_queued_updates.clear();
 		_terrain->get_assets()->load_pending_meshes();
+		_terrain->get_collision() ? _terrain->get_collision()->set_instance_collision_dirty(true) : void();
 		return;
 	}
 
@@ -103,6 +104,7 @@ void Terrain3DInstancer::_process_updates() {
 	}
 	_queued_updates.clear();
 	_terrain->get_assets()->load_pending_meshes();
+	_terrain->get_collision() ? _terrain->get_collision()->set_instance_collision_dirty(true) : void();
 }
 
 void Terrain3DInstancer::_update_mmi_by_region(const Terrain3DRegion *p_region, const int p_mesh_id) {
@@ -114,6 +116,7 @@ void Terrain3DInstancer::_update_mmi_by_region(const Terrain3DRegion *p_region, 
 		LOG(ERROR, "p_mesh_id is out of bounds");
 		return;
 	}
+
 	Vector2i region_loc = p_region->get_location();
 	Dictionary mesh_inst_dict = p_region->get_instances();
 
@@ -566,12 +569,6 @@ int Terrain3DInstancer::_get_mm_instance_count(const RID &p_mm) const {
 AABB Terrain3DInstancer::_get_mm_aabb(const RID &p_mm) const {
 	const MMInfo *info = _mm_info.getptr(p_mm);
 	return info ? info->aabb : RS->multimesh_get_aabb(p_mm);
-}
-
-Vector2i Terrain3DInstancer::_get_cell(const Vector3 &p_global_position) const {
-	IS_INIT(V2I_ZERO);
-	Vector2i img_pos = _terrain->get_data()->world_to_pixelv(p_global_position);
-	return img_pos / CELL_SIZE;
 }
 
 // Get appropriate terrain height. Could find terrain (excluding slope or holes) or optional collision
@@ -1068,11 +1065,12 @@ void Terrain3DInstancer::append_region(const Ref<Terrain3DRegion> &p_region, con
 	_backup_region(p_region);
 
 	Dictionary cell_locations = p_region->get_instances()[p_mesh_id];
+	int region_size = p_region->get_region_size();
 
 	for (int i = 0; i < p_xforms.size(); i++) {
 		Transform3D xform = p_xforms[i];
 		Color col = p_colors[i];
-		Vector2i cell = _get_cell(xform.origin);
+		Vector2i cell = Util::get_cell(xform.origin, region_size, p_region->get_vertex_spacing(), CELL_SIZE);
 
 		// Get current instance arrays or create if none
 		Array triple = cell_locations[cell];
@@ -1234,7 +1232,7 @@ int Terrain3DInstancer::get_closest_mesh_id(const Vector3 &p_global_position) co
 	}
 	int region_size = region->get_region_size();
 	Vector3 region_global_pos = v2iv3(region_loc) * real_t(region_size) * _terrain->get_vertex_spacing();
-	Vector2i cell = _get_cell(p_global_position);
+	Vector2i cell = Util::get_cell(p_global_position, region_size, region->get_vertex_spacing(), CELL_SIZE);
 	Dictionary mesh_inst_dict = region->get_instances();
 	if (mesh_inst_dict.is_empty()) {
 		return -1; // No meshes found
