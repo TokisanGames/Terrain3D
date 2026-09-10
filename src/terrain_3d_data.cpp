@@ -773,6 +773,81 @@ real_t Terrain3DData::get_modified_height(const Vector2i &p_vgrid) const {
 	return height;
 }
 
+// Expects a rect on the descaled vertex grid
+// Returns modified heights for every vertex in the rect, in rows: index = z * width + x, relative to
+// the rect position. Holes and vertices outside of regions are NAN. Much faster than calling
+// get_modified_height() for each vertex, as it reads material settings once and maps directly.
+PackedRealArray Terrain3DData::get_modified_heights(const Rect2i &p_vgrid_rect) const {
+	PackedRealArray heights;
+	if (p_vgrid_rect.size.x <= 0 || p_vgrid_rect.size.y <= 0) {
+		return heights;
+	}
+	const int width = p_vgrid_rect.size.x;
+	heights.resize(width * p_vgrid_rect.size.y);
+	real_t *heights_ptr = heights.ptrw();
+
+	// Read world background settings once
+	bool blend = false;
+	real_t ground_level = 0.f;
+	real_t region_blend = 0.f;
+	const Ref<Terrain3DMaterial> material = _terrain->get_material();
+	if (material.is_valid()) {
+		const Terrain3DMaterial::WorldBackground bg_mode = material->get_world_background();
+		if (bg_mode == Terrain3DMaterial::WorldBackground::FLAT || bg_mode == Terrain3DMaterial::WorldBackground::NOISE) {
+			Variant var_gl = material->get("ground_level");
+			Variant var_rb = material->get("region_blend");
+			if (var_gl.get_type() != Variant::NIL && var_rb.get_type() != Variant::NIL) {
+				blend = true;
+				ground_level = var_gl;
+				region_blend = var_rb;
+			}
+		}
+	}
+	const real_t region_texel_size = 1.f / real_t(_region_size);
+
+	// Fill one region at a time, reading its maps directly
+	const Vector2i begin = p_vgrid_rect.position;
+	const Vector2i loc_begin = V2I_DIVIDE_FLOOR(begin, _region_size);
+	const Vector2i last = p_vgrid_rect.get_end() - V2I(1);
+	const Vector2i loc_end = V2I_DIVIDE_FLOOR(last, _region_size);
+	for (int loc_z = loc_begin.y; loc_z <= loc_end.y; loc_z++) {
+		for (int loc_x = loc_begin.x; loc_x <= loc_end.x; loc_x++) {
+			const Vector2i region_loc(loc_x, loc_z);
+			const Vector2i region_pos = region_loc * _region_size;
+			const Rect2i area = Rect2i(region_pos, _region_sizev).intersection(p_vgrid_rect);
+			const float *height_map = nullptr;
+			const float *control_map = nullptr;
+			const Terrain3DRegion *region = get_region_ptr(region_loc);
+			if (region && !region->is_deleted()) {
+				Image *himg = region->get_map_ptr(TYPE_HEIGHT);
+				Image *cimg = region->get_map_ptr(TYPE_CONTROL);
+				if (himg && himg->get_size() == _region_sizev) {
+					height_map = reinterpret_cast<const float *>(himg->ptr());
+				}
+				if (cimg && cimg->get_size() == _region_sizev) {
+					control_map = reinterpret_cast<const float *>(cimg->ptr());
+				}
+			}
+			for (int z = area.position.y; z < area.get_end().y; z++) {
+				for (int x = area.position.x; x < area.get_end().x; x++) {
+					real_t &height = heights_ptr[(z - begin.y) * width + (x - begin.x)];
+					const int index = (z - region_pos.y) * _region_size + (x - region_pos.x);
+					if (!height_map || (control_map && is_hole(control_map[index]))) {
+						height = NAN;
+						continue;
+					}
+					height = height_map[index];
+					if (blend) {
+						const Vector2 uv2 = Vector2(x, z) * region_texel_size;
+						height = Math::lerp(height, ground_level, smoothstep(0.f, 1.f, get_region_blend(uv2, region_blend)));
+					}
+				}
+			}
+		}
+	}
+	return heights;
+}
+
 real_t Terrain3DData::get_region_blend(const Vector2 &p_uv2) const {
 	const Ref<Terrain3DMaterial> material = _terrain->get_material();
 	if (!material.is_valid()) {
@@ -783,7 +858,10 @@ real_t Terrain3DData::get_region_blend(const Vector2 &p_uv2) const {
 		return 0.f;
 	}
 	const real_t region_blend = var_rb;
+	return get_region_blend(p_uv2, region_blend);
+}
 
+real_t Terrain3DData::get_region_blend(const Vector2 &p_uv2, const real_t p_region_blend) const {
 	auto check_region = [&](const Vector2 &uv2) -> real_t {
 		int idx = get_region_map_index(Vector2i(Math::floor(uv2.x), Math::floor(uv2.y)));
 		return (idx >= 0 && _region_map[idx] > 0) ? 1.f : 0.f;
@@ -797,7 +875,7 @@ real_t Terrain3DData::get_region_blend(const Vector2 &p_uv2) const {
 	real_t c = check_region(uv2 + Vector2(1.0f, 0.0f));
 	real_t d = check_region(uv2 + Vector2(0.0f, 0.0f));
 
-	real_t blend_factor = 2.0f + 126.0f * (1.0f - region_blend);
+	real_t blend_factor = 2.0f + 126.0f * (1.0f - p_region_blend);
 	Vector2 f = Vector2(uv2.x - Math::floor(uv2.x), uv2.y - Math::floor(uv2.y));
 	f.x = Math::clamp(f.x, real_t(1e-8f), real_t(1.0f - 1e-8f));
 	f.y = Math::clamp(f.y, real_t(1e-8f), real_t(1.0f - 1e-8f));
