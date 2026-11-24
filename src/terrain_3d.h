@@ -275,7 +275,7 @@ public:
 	// Rendering
 	void set_mouse_layer(const uint32_t p_layer);
 	uint32_t get_mouse_layer() const { return _mouse_layer; }
-	void set_free_editor_textures(const bool p_free_textures) { _free_editor_textures = p_free_textures; }
+	void set_free_editor_textures(const bool p_enabled) { _free_editor_textures = p_enabled; }
 	bool get_free_editor_textures() const { return _free_editor_textures; }
 	void set_instancer_mode(const InstancerMode p_mode) { _instancer ? _instancer->set_mode(p_mode) : void(); }
 	InstancerMode get_instancer_mode() const { return _instancer ? _instancer->get_mode() : InstancerMode::NORMAL; }
