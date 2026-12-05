@@ -26,7 +26,7 @@ func start_rename() -> void:
 	data_directory = ""
 	var dir := DirAccess.open(dir_name)
 	if not dir:
-		print("An error occurred when trying to access the path: ", data_directory)
+		print("An error occurred when trying to access the path: ", dir_name)
 		return
 
 	var affected_files: PackedStringArray
@@ -47,6 +47,8 @@ func start_rename() -> void:
 		var new_name: String = file_name.trim_prefix("tmp_")
 		dir.rename(file_name, new_name)
 		print("File: %s renamed to: %s" % [ file_name, new_name ])
+		# New UID, as the old one now belongs to another region's file
+		ResourceSaver.set_uid(dir_name.path_join(new_name), ResourceUID.create_id())
 		
 	data_directory = dir_name
 	EditorInterface.get_resource_filesystem().scan()	
