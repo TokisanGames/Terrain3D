@@ -53,7 +53,7 @@ void Terrain3DInstancer::_process_updates() {
 		}
 		_queued_updates.clear();
 		_terrain->get_assets()->load_pending_meshes();
-		_terrain->get_collision() ? _terrain->get_collision()->set_instance_collision_dirty(true) : void();
+		_terrain->set_instance_collision_dirty(true);
 		return;
 	}
 
@@ -104,7 +104,7 @@ void Terrain3DInstancer::_process_updates() {
 	}
 	_queued_updates.clear();
 	_terrain->get_assets()->load_pending_meshes();
-	_terrain->get_collision() ? _terrain->get_collision()->set_instance_collision_dirty(true) : void();
+	_terrain->set_instance_collision_dirty(true);
 }
 
 void Terrain3DInstancer::_update_mmi_by_region(const Terrain3DRegion *p_region, const int p_mesh_id) {

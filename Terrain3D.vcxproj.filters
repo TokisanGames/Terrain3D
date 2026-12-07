@@ -87,6 +87,9 @@
     <ClInclude Include=".github\actions\build-artifact\action.yml">
       <Filter>1. Project Files</Filter>
     </ClInclude>
+    <ClInclude Include="src\terrain_3d_instance_collision.h">
+      <Filter>5. Headers</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\terrain_3d_mesher.cpp">
@@ -162,6 +165,9 @@
       <Filter>6. C++</Filter>
     </ClCompile>
     <ClCompile Include="tests\tests.cpp">
+      <Filter>6. C++</Filter>
+    </ClCompile>
+    <ClCompile Include="src\terrain_3d_instance_collision.cpp">
       <Filter>6. C++</Filter>
     </ClCompile>
   </ItemGroup>
