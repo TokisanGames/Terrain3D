@@ -46,6 +46,10 @@ void Terrain3D::_initialize() {
 		LOG(DEBUG, "Creating collision manager");
 		_collision = memnew(Terrain3DCollision);
 	}
+	if (!_instance_collision) {
+		LOG(DEBUG, "Creating instance collision manager");
+		_instance_collision = memnew(Terrain3DInstanceCollision);
+	}
 	if (!_instancer) {
 		LOG(DEBUG, "Creating instancer");
 		_instancer = memnew(Terrain3DInstancer);
@@ -83,6 +87,12 @@ void Terrain3D::_initialize() {
 		_material->initialize(this);
 		_assets->initialize(this);
 		_collision->initialize(this);
+		if (_instance_collision) {
+			_instance_collision->initialize(this);
+			_instance_collision->set_mode(_instance_collision_mode);
+			_instance_collision->set_radius(_instance_collision_radius);
+			_instance_collision->set_priority(_collision->get_priority());
+		}
 		_instancer->initialize(this);
 		_setup_terrain_mesher();
 		_setup_ocean_mesher();
@@ -150,8 +160,8 @@ void Terrain3D::__physics_process(const double p_delta) {
 	if (_collision && _collision->is_dynamic_mode()) {
 		_collision->update();
 	}
-	if (_collision && _collision->is_instance_collision_enabled()) {
-		_collision->update_instance_collision();
+	if (_instance_collision && _instance_collision->is_enabled()) {
+		_instance_collision->update();
 	}
 }
 
@@ -180,6 +190,16 @@ void Terrain3D::_destroy_collision(const bool p_final) {
 	}
 	if (p_final) {
 		memdelete_safely(_collision);
+	}
+}
+
+void Terrain3D::_destroy_instance_collision(const bool p_final) {
+	LOG(INFO, "Destroying instance collision");
+	if (_instance_collision) {
+		_instance_collision->destroy();
+	}
+	if (p_final) {
+		memdelete_safely(_instance_collision);
 	}
 }
 
@@ -810,7 +830,7 @@ void Terrain3D::set_vertex_spacing(const real_t p_spacing) {
 		_setup_terrain_mesher();
 		_collision->destroy();
 		_collision->build();
-		_collision->set_instance_collision_dirty(true);
+		set_instance_collision_dirty(true);
 		_update_displacement_buffer();
 	}
 }
@@ -1310,6 +1330,7 @@ void Terrain3D::_notification(const int p_what) {
 			_destroy_terrain_mesher();
 			_destroy_ocean_mesher();
 			_destroy_instancer();
+			_destroy_instance_collision();
 			_destroy_collision();
 			_destroy_mouse_picking();
 			_destroy_displacement_buffer();
@@ -1337,6 +1358,7 @@ void Terrain3D::_notification(const int p_what) {
 			_destroy_terrain_mesher(true);
 			_destroy_ocean_mesher(true);
 			_destroy_instancer();
+			_destroy_instance_collision(true);
 			_destroy_collision(true);
 			_assets.unref();
 			_material.unref();
@@ -1401,6 +1423,7 @@ void Terrain3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_assets", "assets"), &Terrain3D::set_assets);
 	ClassDB::bind_method(D_METHOD("get_assets"), &Terrain3D::get_assets);
 	ClassDB::bind_method(D_METHOD("get_collision"), &Terrain3D::get_collision);
+	ClassDB::bind_method(D_METHOD("get_instance_collision"), &Terrain3D::get_instance_collision);
 	ClassDB::bind_method(D_METHOD("get_instancer"), &Terrain3D::get_instancer);
 	ClassDB::bind_method(D_METHOD("set_editor", "editor"), &Terrain3D::set_editor);
 	ClassDB::bind_method(D_METHOD("get_editor"), &Terrain3D::get_editor);
@@ -1582,6 +1605,7 @@ void Terrain3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "assets", PROPERTY_HINT_RESOURCE_TYPE, "Terrain3DAssets"), "set_assets", "get_assets");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "data", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE, "Terrain3DData"), "", "get_data");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "collision", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE, "Terrain3DCollision"), "", "get_collision");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "instance_collision", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE, "Terrain3DInstanceCollision"), "", "get_instance_collision");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "instancer", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE, "Terrain3DInstancer"), "", "get_instancer");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "light_target", PROPERTY_HINT_NODE_TYPE, "DirectionalLight3D", PROPERTY_USAGE_DEFAULT, "Node3D"), "set_light_target", "get_light_target");
 

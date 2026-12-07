@@ -18,6 +18,7 @@
 #include "terrain_3d_collision.h"
 #include "terrain_3d_data.h"
 #include "terrain_3d_editor.h"
+#include "terrain_3d_instance_collision.h"
 #include "terrain_3d_instancer.h"
 #include "terrain_3d_material.h"
 #include "terrain_3d_mesher.h"
@@ -56,6 +57,7 @@ private:
 	Terrain3DData *_data = nullptr;
 	Ref<Terrain3DAssets> _assets;
 	Terrain3DCollision *_collision = nullptr;
+	Terrain3DInstanceCollision *_instance_collision = nullptr;
 	Terrain3DInstancer *_instancer = nullptr;
 	Terrain3DEditor *_editor = nullptr;
 	Object *_editor_plugin = nullptr;
@@ -73,6 +75,8 @@ private:
 	TargetNode3D _collision_target;
 	TargetNode3D _camera; // Fallback target for clipmap and collision
 	TargetNode3D _light_target;
+	InstanceCollisionMode _instance_collision_mode = InstanceCollisionMode::INSTANCE_COLLISION_DYNAMIC_GAME;
+	real_t _instance_collision_radius = 64.f;
 
 	// Terrain Mesh
 	Terrain3DMesher *_terrain_mesher = nullptr;
@@ -123,6 +127,7 @@ private:
 	void _grab_camera();
 
 	void _destroy_collision(const bool p_final = false);
+	void _destroy_instance_collision(const bool p_final = false);
 
 	void _setup_terrain_mesher();
 	void _update_mesher_aabbs() { _terrain_mesher ? _terrain_mesher->update_aabbs() : void(); }
@@ -167,6 +172,7 @@ public:
 	void set_assets(const Ref<Terrain3DAssets> &p_assets);
 	Ref<Terrain3DAssets> get_assets() const { return _assets; }
 	Terrain3DCollision *get_collision() const { return _collision; }
+	Terrain3DInstanceCollision *get_instance_collision() const { return _instance_collision; }
 	Terrain3DInstancer *get_instancer() const { return _instancer; }
 	void set_editor(Terrain3DEditor *p_editor);
 	Terrain3DEditor *get_editor() const { return _editor; }
@@ -213,7 +219,10 @@ public:
 	uint32_t get_collision_layer() const { return _collision ? _collision->get_layer() : 1; }
 	void set_collision_mask(const uint32_t p_mask) { _collision ? _collision->set_mask(p_mask) : void(); }
 	uint32_t get_collision_mask() const { return _collision ? _collision->get_mask() : 1; }
-	void set_collision_priority(const real_t p_priority) { _collision ? _collision->set_priority(p_priority) : void(); }
+	void set_collision_priority(const real_t p_priority) {
+		_collision ? _collision->set_priority(p_priority) : void();
+		_instance_collision ? _instance_collision->set_priority(p_priority) : void();
+	}
 	real_t get_collision_priority() const { return _collision ? _collision->get_priority() : 1.f; }
 	void set_physics_material(const Ref<PhysicsMaterial> &p_mat) { _collision ? _collision->set_physics_material(p_mat) : void(); }
 	Ref<PhysicsMaterial> get_physics_material() const { return _collision ? _collision->get_physics_material() : Ref<PhysicsMaterial>(); }
@@ -278,10 +287,17 @@ public:
 	void set_free_editor_textures(const bool p_free_textures) { _free_editor_textures = p_free_textures; }
 	bool get_free_editor_textures() const { return _free_editor_textures; }
 	// Instance Collision Aliases
-	void set_instance_collision_mode(const InstanceCollisionMode p_mode) { _collision ? _collision->set_instance_collision_mode(p_mode) : void(); }
-	InstanceCollisionMode get_instance_collision_mode() const { return _collision ? _collision->get_instance_collision_mode() : InstanceCollisionMode::INSTANCE_COLLISION_DYNAMIC_GAME; }
-	void set_instance_collision_radius(const real_t p_radius) { _collision ? _collision->set_instance_collision_radius(p_radius) : void(); }
-	real_t get_instance_collision_radius() const { return _collision ? _collision->get_instance_collision_radius() : 64.f; }
+	void set_instance_collision_mode(const InstanceCollisionMode p_mode) {
+		_instance_collision_mode = p_mode;
+		_instance_collision ? _instance_collision->set_mode(p_mode) : void();
+	}
+	InstanceCollisionMode get_instance_collision_mode() const { return _instance_collision ? InstanceCollisionMode(_instance_collision->get_mode()) : _instance_collision_mode; }
+	void set_instance_collision_radius(const real_t p_radius) {
+		_instance_collision_radius = p_radius;
+		_instance_collision ? _instance_collision->set_radius(p_radius) : void();
+	}
+	real_t get_instance_collision_radius() const { return _instance_collision ? _instance_collision->get_radius() : _instance_collision_radius; }
+	void set_instance_collision_dirty(const bool p_dirty = true) { _instance_collision ? _instance_collision->set_dirty(p_dirty) : void(); }
 
 	// Instancer Aliases
 	void set_instancer_mode(const InstancerMode p_mode) { _instancer ? _instancer->set_mode(p_mode) : void(); }
