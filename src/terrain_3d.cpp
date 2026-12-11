@@ -833,9 +833,8 @@ void Terrain3D::set_ocean_enabled(const bool p_enabled) {
 	if (_ocean_enabled) {
 		if (_ocean_material.is_null()) {
 			String ocean_mat_path = ProjectSettings::get_singleton()->globalize_path(OCEAN_MATERIAL_PATH);
-			ResourceLoader *rl = ResourceLoader::get_singleton();
-			if (rl->exists(ocean_mat_path)) {
-				Ref<ShaderMaterial> ocean_mat = rl->load(ocean_mat_path);
+			if (RLDR->exists(ocean_mat_path)) {
+				Ref<ShaderMaterial> ocean_mat = RLDR->load(ocean_mat_path);
 				if (ocean_mat.is_valid()) {
 					_ocean_material = ocean_mat;
 				}
@@ -1179,7 +1178,7 @@ void Terrain3D::_notification(const int p_what) {
 			String path = _assets.is_valid() ? _assets->get_path() : String();
 			if (_free_editor_textures && !IS_EDITOR && !path.is_empty() && !path.contains("Terrain3DAssets")) {
 				LOG(INFO, "free_editor_textures enabled, reloading Assets path: ", _assets->get_path());
-				_assets = ResourceLoader::get_singleton()->load(_assets->get_path(), "", ResourceLoader::CACHE_MODE_IGNORE);
+				_assets = RLDR->load(_assets->get_path(), "", ResourceLoader::CACHE_MODE_IGNORE);
 			}
 			_initialize(); // Rebuild anything freed: meshes, collision, instancer
 			set_physics_process(true);

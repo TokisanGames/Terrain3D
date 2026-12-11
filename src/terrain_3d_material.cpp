@@ -1198,7 +1198,7 @@ Error Terrain3DMaterial::save(const String &p_path) {
 	String path = get_path();
 	if (path.get_extension() == "tres" || path.get_extension() == "res") {
 		LOG(DEBUG, "Attempting to save external file: " + path);
-		err = ResourceSaver::get_singleton()->save(this, path, ResourceSaver::FLAG_COMPRESS);
+		err = RSVR->save(this, path, ResourceSaver::FLAG_COMPRESS);
 		if (err == OK) {
 			LOG(INFO, "File saved successfully: ", path);
 		} else {

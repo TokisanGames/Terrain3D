@@ -13,6 +13,8 @@
 // Engine Shortcuts
 #define RS RenderingServer::get_singleton()
 #define PS PhysicsServer3D::get_singleton()
+#define RLDR ResourceLoader::get_singleton()
+#define RSVR ResourceSaver::get_singleton()
 #define IS_EDITOR Engine::get_singleton()->is_editor_hint()
 
 // Constants

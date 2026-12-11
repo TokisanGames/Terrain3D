@@ -71,7 +71,7 @@ Error Terrain3DData::_save_export_image(const MapType p_map_type, const Ref<Imag
 	} else if (p_ext == "webp") {
 		return p_img->save_webp(p_path);
 	} else if (p_ext == "res" || p_ext == "tres") {
-		return ResourceSaver::get_singleton()->save(p_img, p_path, ResourceSaver::FLAG_COMPRESS);
+		return RSVR->save(p_img, p_path, ResourceSaver::FLAG_COMPRESS);
 	}
 	return ERR_FILE_UNRECOGNIZED;
 }
@@ -427,7 +427,7 @@ void Terrain3DData::load_directory(const String &p_dir) {
 			LOG(ERROR, "Cannot get region location from file name: ", fname);
 			continue;
 		}
-		Ref<Terrain3DRegion> region = ResourceLoader::get_singleton()->load(path, "Terrain3DRegion", ResourceLoader::CACHE_MODE_REPLACE);
+		Ref<Terrain3DRegion> region = RLDR->load(path, "Terrain3DRegion", ResourceLoader::CACHE_MODE_REPLACE);
 		if (region.is_null()) {
 			LOG(ERROR, "Cannot load region at ", path);
 			continue;
@@ -463,7 +463,7 @@ void Terrain3DData::load_region(const Vector2i &p_region_loc, const String &p_di
 		LOG(ERROR, "File ", path, " doesn't exist");
 		return;
 	}
-	Ref<Terrain3DRegion> region = ResourceLoader::get_singleton()->load(path, "Terrain3DRegion", ResourceLoader::CACHE_MODE_REPLACE);
+	Ref<Terrain3DRegion> region = RLDR->load(path, "Terrain3DRegion", ResourceLoader::CACHE_MODE_REPLACE);
 	if (region.is_null()) {
 		LOG(ERROR, "Cannot load region at ", path);
 		return;

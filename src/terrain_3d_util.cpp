@@ -369,7 +369,7 @@ Ref<Image> Terrain3DUtil::load_image(const String &p_file_name, const int p_cach
 		// Else, see if Godot's resource loader will read it as an image: RES, TRES, etc
 	} else {
 		LOG(DEBUG, "Loading file as a resource");
-		img = ResourceLoader::get_singleton()->load(p_file_name, "", static_cast<ResourceLoader::CacheMode>(p_cache_mode));
+		img = RLDR->load(p_file_name, "", static_cast<ResourceLoader::CacheMode>(p_cache_mode));
 	}
 
 	if (!img.is_valid()) {
