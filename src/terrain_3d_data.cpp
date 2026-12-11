@@ -14,11 +14,36 @@ void Terrain3DData::_clear() {
 	_region_map.clear();
 	_region_map.resize(REGION_MAP_SIZE * REGION_MAP_SIZE);
 	_regions.clear();
+	// Set every entry in the region pointer table to null. Only the table changes; _regions.clear()
+	// above released the regions themselves.
+	for (int i = 0; i < REGION_MAP_SIZE * REGION_MAP_SIZE; i++) {
+		_region_ptrs[i] = nullptr;
+	}
 	_region_locations.clear();
 	_master_height_range = V2_ZERO;
 	_generated_height_maps.clear();
 	_generated_control_maps.clear();
 	_generated_color_maps.clear();
+}
+
+// Stores a region in _regions and the pointer table. Locations must be within the region map.
+void Terrain3DData::_set_region(const Vector2i &p_region_loc, const Ref<Terrain3DRegion> &p_region) {
+	const int map_index = get_region_map_index(p_region_loc);
+	if (map_index < 0 || p_region.is_null()) {
+		LOG(ERROR, "Cannot store region ", p_region, " at ", p_region_loc);
+		return;
+	}
+	_regions[p_region_loc] = p_region;
+	_region_ptrs[map_index] = p_region.ptr();
+}
+
+// Removes a region from _regions and the pointer table. The region is freed if not referenced elsewhere.
+void Terrain3DData::_erase_region(const Vector2i &p_region_loc) {
+	const int map_index = get_region_map_index(p_region_loc);
+	if (map_index >= 0) {
+		_region_ptrs[map_index] = nullptr;
+	}
+	_regions.erase(p_region_loc);
 }
 
 // Structured to work with do_for_regions. Should be renamed when copy_paste is expanded
@@ -119,6 +144,27 @@ TypedArray<Terrain3DRegion> Terrain3DData::get_regions_active(const bool p_copy,
 // Calls the callback function for every region within the given (descaled) area
 // The callable receives: source Terrain3DRegion, source Rect2i, dest Rect2i, (bindings)
 // Used with change_region_size, dest Terrain3DRegion is bound as the 4th parameter
+// Returns true if the region pointer table matches _regions. For tests and debugging.
+bool Terrain3DData::validate_region_ptrs() const {
+	int count = 0;
+	for (const Terrain3DRegion *region : _region_ptrs) {
+		count += (region != nullptr) ? 1 : 0;
+	}
+	if (count != _regions.size()) {
+		LOG(ERROR, "Region pointer table has ", count, " regions, _regions has ", _regions.size());
+		return false;
+	}
+	Array locations = _regions.keys();
+	for (const Vector2i &region_loc : locations) {
+		const int map_index = get_region_map_index(region_loc);
+		if (map_index < 0 || _region_ptrs[map_index] != cast_to<Terrain3DRegion>(_regions[region_loc])) {
+			LOG(ERROR, "Region pointer table doesn't match _regions at ", region_loc);
+			return false;
+		}
+	}
+	return true;
+}
+
 void Terrain3DData::do_for_regions(const Rect2i &p_area, const Callable &p_callback) {
 	Rect2i location_bounds(V2I_DIVIDE_FLOOR(p_area.position, _region_size), V2I_DIVIDE_CEIL(p_area.size, _region_size));
 	LOG(DEBUG, "Processing global area: ", p_area, " -> ", location_bounds);
@@ -312,7 +358,7 @@ Error Terrain3DData::add_region(const Ref<Terrain3DRegion> &p_region, const bool
 	} else {
 		LOG(INFO, "Overwriting ", (_regions.has(region_loc)) ? "deleted" : "existing", " region at ", region_loc);
 	}
-	_regions[region_loc] = p_region;
+	_set_region(region_loc, p_region);
 	_region_map_dirty = true;
 	LOG(DEBUG, "Storing region ", region_loc, " version ", vformat("%.3f", p_region->get_version()), " id: ", _region_locations.size());
 	if (p_update) {
@@ -381,7 +427,7 @@ void Terrain3DData::save_region(const Vector2i &p_region_loc, const String &p_di
 	// If region marked for deletion, remove from disk and from _regions, but don't free in case stored in undo
 	if (region->is_deleted()) {
 		LOG(DEBUG, "Removing ", p_region_loc, " from _regions");
-		_regions.erase(p_region_loc);
+		_erase_region(p_region_loc);
 		LOG(DEBUG, "File to be deleted: ", path);
 		if (!FileAccess::file_exists(path)) {
 			LOG(INFO, "File to delete ", path, " doesn't exist. (Maybe from add, undo, save)");
@@ -551,6 +597,9 @@ void Terrain3DData::update_maps(const MapType p_map_type, const bool p_all_regio
 	// Rebuild region map if dirty
 	if (_region_map_dirty) {
 		LOG(EXTREME, "Regenerating ", REGION_MAP_VSIZE, " region map array from active regions");
+#ifdef DEV_ENABLED
+		validate_region_ptrs();
+#endif
 		_region_map.clear();
 		_region_map.resize(REGION_MAP_SIZE * REGION_MAP_SIZE);
 		int32_t *region_map_ptr = _region_map.ptrw();

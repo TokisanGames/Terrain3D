@@ -676,8 +676,7 @@ void Terrain3DEditor::_apply_undo(const Dictionary &p_data) {
 				continue;
 			}
 			region->sanitize_maps(); // Live data may not have some maps so must be sanitized
-			Dictionary regions = data->get_regions_all();
-			regions[region->get_location()] = region;
+			data->_set_region(region->get_location(), region);
 			region->set_modified(true); // Tell update_maps() this region has layers that can be individually updated
 			region->set_edited(true); // Flag so update_maps() will include it
 			region->set_deleted(false); // Ensure region not marked for deletion

@@ -8,11 +8,13 @@
 #include "terrain_3d_region.h"
 
 class Terrain3D;
+class Terrain3DEditor;
 
 class Terrain3DData : public Object {
 	GDCLASS(Terrain3DData, Object);
 	CLASS_NAME();
 	friend Terrain3D;
+	friend Terrain3DEditor; // Only so undo can restore a region with _set_region()
 
 public: // Constants
 	static inline const real_t CURRENT_DATA_VERSION = 1.10f; // Current Data format version
@@ -56,6 +58,12 @@ private:
 	// by the Undo system.
 	Dictionary _regions; // Dict[region_location:Vector2i] -> Terrain3DRegion
 
+	// Lookup table for the region raw pointers in `_regions`, indexed by region map index.
+	// Used by get_region_ptr() for fast lookups without Dictionary or Variant overhead.
+	// The Refs in `_regions` keep these pointers alive. Only modify `_regions` with _set_region(),
+	// _erase_region(), and _clear(), which keep this table in sync.
+	Terrain3DRegion *_region_ptrs[REGION_MAP_SIZE * REGION_MAP_SIZE] = {};
+
 	// All _active_ region maps are maintained in these secondary indices.
 	// Regions are considered active if and only if they exist in `_region_locations`. The other
 	// arrays are built off of this index; its order defines region_id.
@@ -80,6 +88,8 @@ private:
 
 	// Functions
 	void _clear();
+	void _set_region(const Vector2i &p_region_loc, const Ref<Terrain3DRegion> &p_region);
+	void _erase_region(const Vector2i &p_region_loc);
 	void _copy_paste_dfr(const Terrain3DRegion *p_src_region, const Rect2i &p_src_rect, const Rect2i &p_dst_rect, const Terrain3DRegion *p_dst_region);
 	Error _save_export_image(const MapType p_map_type, const Ref<Image> &p_img, const String &p_path, const String &p_ext) const;
 
@@ -94,9 +104,10 @@ public:
 	void set_region_locations(const TypedArray<Vector2i> &p_locations);
 	TypedArray<Vector2i> get_region_locations() const { return _region_locations; }
 	TypedArray<Terrain3DRegion> get_regions_active(const bool p_copy = false, const bool p_deep = false) const;
-	Dictionary get_regions_all() const { return _regions; }
+	Dictionary get_regions_all() const { return _regions.duplicate(); }
 	PackedInt32Array get_region_map() const { return _region_map; }
 	static int get_region_map_index(const Vector2i &p_region_loc);
+	bool validate_region_ptrs() const;
 
 	void do_for_regions(const Rect2i &p_area, const Callable &p_callback);
 	void change_region_size(int region_size);
@@ -257,7 +268,7 @@ inline int Terrain3DData::get_region_idp(const Vector3 &p_global_position) const
 // eg. backup_region(Ref<Terrain3D>(raw_ptr));
 // Should be used for most functions in Editor and Instancer.
 inline Ref<Terrain3DRegion> Terrain3DData::get_region(const Vector2i &p_region_loc) const {
-	return _regions.get(p_region_loc, Ref<Terrain3DRegion>());
+	return Ref<Terrain3DRegion>(get_region_ptr(p_region_loc));
 }
 
 // Using the raw pointer is faster than creating a Ref<>. It can also safely be converted to a Ref as needed
@@ -269,14 +280,12 @@ inline Ref<Terrain3DRegion> Terrain3DData::get_region(const Vector2i &p_region_l
 // The overloaded template was added to catch this. Pulling out of a dictionary/array gives a Variant,
 // so now explicit conversion is required, eg. get_region_ptr(Vector2i(locs[i])).
 inline Terrain3DRegion *Terrain3DData::get_region_ptr(const Vector2i &p_region_loc) const {
-	if (_regions.has(p_region_loc)) {
-		return cast_to<Terrain3DRegion>(_regions[p_region_loc]);
-	}
-	return nullptr;
+	const int map_index = get_region_map_index(p_region_loc);
+	return (map_index >= 0) ? _region_ptrs[map_index] : nullptr;
 }
 
 inline Ref<Terrain3DRegion> Terrain3DData::get_regionp(const Vector3 &p_global_position) const {
-	return _regions.get(get_region_location(p_global_position), Ref<Terrain3DRegion>());
+	return get_region(get_region_location(p_global_position));
 }
 
 // Inline Map Functions
