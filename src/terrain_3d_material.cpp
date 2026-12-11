@@ -972,7 +972,7 @@ void Terrain3DMaterial::set_buffer_shader_override(const Ref<Shader> &p_shader) 
 
 void Terrain3DMaterial::set_shader_param(const StringName &p_name, const Variant &p_value) {
 	LOG(INFO, "Setting shader parameter: ", p_name, " = ", p_value);
-	if (p_name.begins_with("_") && _material.is_valid()) {
+	if (String(p_name).begins_with("_") && _material.is_valid()) {
 		RS->material_set_param(_material, p_name, p_value);
 	} else {
 		_set(p_name, p_value);
@@ -982,7 +982,7 @@ void Terrain3DMaterial::set_shader_param(const StringName &p_name, const Variant
 Variant Terrain3DMaterial::get_shader_param(const StringName &p_name) const {
 	LOG(INFO, "Getting shader parameter: ", p_name);
 	Variant value;
-	if (p_name.begins_with("_") && _material.is_valid()) {
+	if (String(p_name).begins_with("_") && _material.is_valid()) {
 		value = RS->material_get_param(_material, p_name);
 	} else {
 		_get(p_name, value);
@@ -1258,14 +1258,14 @@ void Terrain3DMaterial::_get_property_list(List<PropertyInfo> *p_list) const {
 		}
 
 		// Filter out private uniforms that start with _ and nulls
-		if (!name.begins_with("_") && !name.is_empty()) {
+		if (!String(name).begins_with("_") && !name.is_empty()) {
 			uint64_t use = dict["usage"];
 			if (use == PROPERTY_USAGE_GROUP) {
-				PackedStringArray split_name = name.split("::");
+				PackedStringArray split_name = String(name).split("::");
 				dict["name"] = split_name[MAX(split_name.size() - 1, 0)].capitalize();
 				// Ensure sub groups are batched with their parent group
 				current_group = split_name[0].capitalize();
-				dict["usage"] = name.contains("::") ? PROPERTY_USAGE_SUBGROUP : PROPERTY_USAGE_GROUP;
+				dict["usage"] = String(name).contains("::") ? PROPERTY_USAGE_SUBGROUP : PROPERTY_USAGE_GROUP;
 			} else {
 				// Filter out duplicate non-groups entries from displacement buffer shader
 				if (new_active_params.has(name)) {
@@ -1274,7 +1274,7 @@ void Terrain3DMaterial::_get_property_list(List<PropertyInfo> *p_list) const {
 				dict["usage"] = PROPERTY_USAGE_EDITOR;
 			}
 			// Filter out extraneous parameters from the inspector if they are not present in the terrain shader.
-			if (i >= buffer_param && (!new_active_params.has(name) && use != PROPERTY_USAGE_GROUP) && !current_group.contains("Displacement")) {
+			if (i >= buffer_param && (!new_active_params.has(name) && use != PROPERTY_USAGE_GROUP) && !String(current_group).contains("Displacement")) {
 				LOG(INFO, "Displacement buffer has active parameter: ", name, " not present in terrain shader.");
 				continue;
 			}

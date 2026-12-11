@@ -28,7 +28,7 @@ void Terrain3DMeshAsset::_clear_lod_ranges() {
 
 bool Terrain3DMeshAsset::_sort_lod_nodes(const Node *a, const Node *b) {
 	ASSERT(a && b, false);
-	return a->get_name().right(1) < b->get_name().right(1);
+	return String(a->get_name()).right(1) < String(b->get_name()).right(1);
 }
 
 Ref<ArrayMesh> Terrain3DMeshAsset::_create_generated_mesh(const GenType p_type) const {
@@ -554,32 +554,34 @@ void Terrain3DMeshAsset::_validate_property(PropertyInfo &p_property) const {
 }
 
 bool Terrain3DMeshAsset::_property_can_revert(const StringName &p_name) const {
+	const String name = p_name;
 	return (
-			p_name.match("last_lod") ||
-			p_name.match("last_shadow_lod") ||
-			p_name.match("density") ||
-			p_name.match("generated_type") ||
-			(_generated_type > TYPE_NONE && (p_name.match("height_offset") || p_name.match("lod0_range"))));
+			name.match("last_lod") ||
+			name.match("last_shadow_lod") ||
+			name.match("density") ||
+			name.match("generated_type") ||
+			(_generated_type > TYPE_NONE && (name.match("height_offset") || name.match("lod0_range"))));
 }
 
 bool Terrain3DMeshAsset::_property_get_revert(const StringName &p_name, Variant &r_property) const {
-	if (p_name.match("last_lod")) {
+	const String name = p_name;
+	if (name.match("last_lod")) {
 		r_property = get_lod_count() - 1;
 		return true;
-	} else if (p_name.match("last_shadow_lod")) {
+	} else if (name.match("last_shadow_lod")) {
 		r_property = get_lod_count() - 1;
 		return true;
-	} else if (p_name.match("density")) {
+	} else if (name.match("density")) {
 		r_property = 10.f;
 		return true;
-	} else if (p_name.match("generated_type")) {
+	} else if (name.match("generated_type")) {
 		r_property = TYPE_TEXTURE_CARD;
 		return true;
 	} else if (_generated_type > TYPE_NONE) {
-		if (p_name.match("height_offset")) {
+		if (name.match("height_offset")) {
 			r_property = 0.5f;
 			return true;
-		} else if (p_name.match("lod0_range")) {
+		} else if (name.match("lod0_range")) {
 			r_property = 128.f;
 			return true;
 		}
