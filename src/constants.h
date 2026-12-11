@@ -13,8 +13,13 @@
 // Engine Shortcuts
 #define RS RenderingServer::get_singleton()
 #define PS PhysicsServer3D::get_singleton()
+#if defined(GDEXTENSION) && !defined(GODOT_MODULE)
 #define RLDR ResourceLoader::get_singleton()
 #define RSVR ResourceSaver::get_singleton()
+#else // Engine module, see godot_compat.h
+#define RLDR ResourceLoaderSingleton::get_singleton()
+#define RSVR ResourceSaverSingleton::get_singleton()
+#endif
 #define IS_EDITOR Engine::get_singleton()->is_editor_hint()
 
 // Constants

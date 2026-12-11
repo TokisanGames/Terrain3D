@@ -80,7 +80,60 @@ using namespace godot;
 
 // Engine includes for module builds go here.
 
+#include "core/error/error_macros.h"
+#include "core/io/resource_loader.h"
+#include "core/io/resource_saver.h"
+#include "core/math/math_funcs.h"
+#include "core/string/print_string.h"
+#include "core/variant/variant_utility.h"
 #include "servers/rendering/rendering_server.h"
+
+// Replaces godot-cpp's UtilityFunctions, used by LOG() and ASSERT().
+struct UtilityFunctions {
+	template <typename... Args>
+	static void print(const Args &...p_args) { print_line(p_args...); }
+
+	template <typename... Args>
+	static void push_error(const Args &...p_args) {
+		Variant args[] = { Variant(p_args)... };
+		ERR_PRINT(stringify_variants(Span(args, sizeof...(p_args))));
+	}
+
+	template <typename... Args>
+	static void push_warning(const Args &...p_args) {
+		Variant args[] = { Variant(p_args)... };
+		WARN_PRINT(stringify_variants(Span(args, sizeof...(p_args))));
+	}
+
+	static double randf() { return Math::randf(); }
+	static int64_t floori(const double p_x) { return int64_t(Math::floor(p_x)); }
+	static String error_string(const Error p_error) { return VariantUtilityFunctions::error_string(p_error); }
+};
+
+// The engine's ResourceLoader and ResourceSaver use static functions, while godot-cpp
+// uses singletons. These provide singletons for RLDR and RSVR in constants.h.
+struct ResourceLoaderSingleton {
+	template <typename... Args>
+	Ref<Resource> load(Args &&...p_args) { return ResourceLoader::load(std::forward<Args>(p_args)...); }
+
+	template <typename... Args>
+	bool exists(Args &&...p_args) { return ResourceLoader::exists(std::forward<Args>(p_args)...); }
+
+	static ResourceLoaderSingleton *get_singleton() {
+		static ResourceLoaderSingleton singleton;
+		return &singleton;
+	}
+};
+
+struct ResourceSaverSingleton {
+	template <typename... Args>
+	Error save(Args &&...p_args) { return ResourceSaver::save(std::forward<Args>(p_args)...); }
+
+	static ResourceSaverSingleton *get_singleton() {
+		static ResourceSaverSingleton singleton;
+		return &singleton;
+	}
+};
 
 // The engine defines RS as RenderingServer. Terrain3D defines RS as the
 // RenderingServer singleton in constants.h. All engine headers must be
