@@ -6,6 +6,7 @@
 #include <godot_cpp/classes/collision_shape3d.hpp>
 #include <godot_cpp/classes/physics_material.hpp>
 #include <godot_cpp/classes/static_body3d.hpp>
+#include <godot_cpp/templates/hash_map.hpp>
 #include <godot_cpp/templates/local_vector.hpp>
 
 #include "constants.h"
@@ -30,7 +31,7 @@ private:
 	Terrain3D *_terrain = nullptr;
 
 	// Public settings
-	CollisionMode _mode = DYNAMIC_GAME;
+	CollisionMode _mode = CollisionMode::DYNAMIC_GAME;
 	uint16_t _shape_size = 16;
 	uint16_t _radius = 64;
 	uint32_t _layer = 1;
@@ -60,6 +61,7 @@ private:
 public:
 	Terrain3DCollision() {}
 	~Terrain3DCollision() { destroy(); }
+
 	void initialize(Terrain3D *p_terrain);
 
 	void build();

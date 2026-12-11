@@ -391,6 +391,7 @@ void Terrain3DAssets::_update_mesh(const int p_id) {
 	IS_INSTANCER_INIT(VOID);
 	Terrain3DInstancer *instancer = _terrain->get_instancer();
 	instancer->update_mmis(p_id, V2I_MAX, false);
+	_terrain->set_instance_collision_dirty();
 }
 
 void Terrain3DAssets::_setup_thumbnail_creation() {

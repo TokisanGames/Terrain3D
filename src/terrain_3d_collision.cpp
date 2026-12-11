@@ -222,10 +222,9 @@ void Terrain3DCollision::build() {
 		} else {
 			RID shape_rid = PS->heightmap_shape_create();
 			PS->body_add_shape(_static_body_rid, shape_rid, xform, true);
-			LOG(DEBUG, "Adding shape: ", i, ", rid: ", shape_rid.get_id(), " pos: ", _shape_get_position(i));
+			LOG(EXTREME, "Adding shape: ", i, ", rid: ", shape_rid.get_id(), " pos: ", _shape_get_position(i));
 		}
 	}
-
 	_initialized = true;
 	update();
 }
@@ -239,6 +238,7 @@ void Terrain3DCollision::update(const Vector2i &p_region_loc, const bool p_rebui
 		build();
 		return;
 	}
+
 	int time = Time::get_singleton()->get_ticks_usec();
 	real_t spacing = _terrain->get_vertex_spacing();
 
@@ -327,7 +327,7 @@ void Terrain3DCollision::update(const Vector2i &p_region_loc, const bool p_rebui
 				LOG(EXTREME, "grid[", i, ":", grid_loc, "] shape_pos : ", shape_pos, " out of circle, skipping");
 				continue;
 			}
-			if (inactive_shape_ids.size() == 0) {
+			if (inactive_shape_ids.is_empty()) {
 				LOG(ERROR, "No more unused shapes! Aborting!");
 				break;
 			}
@@ -347,7 +347,7 @@ void Terrain3DCollision::update(const Vector2i &p_region_loc, const bool p_rebui
 		_last_snapped_pos = snapped_pos;
 		LOG(EXTREME, "Setting _last_snapped_pos: ", _last_snapped_pos);
 		LOG(EXTREME, "inactive_shape_ids size: ", inactive_shape_ids.size());
-
+		LOG(EXTREME, "Terrain collision update time: ", Time::get_singleton()->get_ticks_usec() - time, " us");
 	} else {
 		// Full collision
 		int shape_count = _terrain->get_data()->get_region_count();
@@ -370,8 +370,8 @@ void Terrain3DCollision::update(const Vector2i &p_region_loc, const bool p_rebui
 			_shape_set_disabled(i, false);
 			_shape_set_data(i, shape_data);
 		}
+		LOG(EXTREME, "Terrain collision update time: ", Time::get_singleton()->get_ticks_usec() - time, " us");
 	}
-	LOG(EXTREME, "Collision update time: ", Time::get_singleton()->get_ticks_usec() - time, " us");
 }
 
 void Terrain3DCollision::destroy() {
@@ -522,11 +522,11 @@ RID Terrain3DCollision::get_rid() const {
 ///////////////////////////
 
 void Terrain3DCollision::_bind_methods() {
-	BIND_ENUM_CONSTANT(DISABLED);
-	BIND_ENUM_CONSTANT(DYNAMIC_GAME);
-	BIND_ENUM_CONSTANT(DYNAMIC_EDITOR);
-	BIND_ENUM_CONSTANT(FULL_GAME);
-	BIND_ENUM_CONSTANT(FULL_EDITOR);
+	BIND_ENUM_CONSTANT(CollisionMode::DISABLED);
+	BIND_ENUM_CONSTANT(CollisionMode::DYNAMIC_GAME);
+	BIND_ENUM_CONSTANT(CollisionMode::DYNAMIC_EDITOR);
+	BIND_ENUM_CONSTANT(CollisionMode::FULL_GAME);
+	BIND_ENUM_CONSTANT(CollisionMode::FULL_EDITOR);
 
 	ClassDB::bind_method(D_METHOD("build"), &Terrain3DCollision::build);
 	ClassDB::bind_method(D_METHOD("update", "region_location", "rebuild"), &Terrain3DCollision::update, DEFVAL(V2I_MAX), DEFVAL(false));
