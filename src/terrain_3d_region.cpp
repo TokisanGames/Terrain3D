@@ -287,6 +287,10 @@ Ref<Image> Terrain3DRegion::sanitize_map(const MapType p_map_type, const Ref<Ima
 }
 
 bool Terrain3DRegion::validate_map_size(const Ref<Image> &p_map) const {
+	if (p_map.is_null()) {
+		LOG(ERROR, "Provided map is null");
+		return false;
+	}
 	Vector2i region_sizev = p_map->get_size();
 	if (region_sizev.x != region_sizev.y) {
 		LOG(ERROR, "Image width doesn't match height: ", region_sizev);
