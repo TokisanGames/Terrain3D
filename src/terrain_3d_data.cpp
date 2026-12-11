@@ -287,6 +287,10 @@ Error Terrain3DData::add_region(const Ref<Terrain3DRegion> &p_region, const bool
 				-REGION_MAP_SIZE / 2, " to ", REGION_MAP_SIZE / 2 - 1);
 		return FAILED;
 	}
+	if (p_region->get_region_size() != _region_size) {
+		LOG(ERROR, "Region size ", p_region->get_region_size(), " doesn't match terrain region size ", _region_size);
+		return FAILED;
+	}
 	p_region->sanitize_maps();
 
 	// This block frees the compressed color map in editor, and optionally frees one map in game
