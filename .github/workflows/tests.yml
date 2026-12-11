@@ -1,0 +1,58 @@
+name: 🧪 Tests
+on: [ workflow_call, workflow_dispatch ]
+
+# Runs the test suite in tests/ with the Linux debug build on the demo scene. See tests/tests.h
+# Headless, so tests that need the compiled shader, such as world background blending, are skipped.
+
+env:
+  # Oldest supported Godot version, matching api_version in SConstruct
+  GODOT_VERSION: 4.6-stable
+
+jobs:
+  test:
+    name: 🧪 Linux Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download Linux Debug Build
+        uses: actions/download-artifact@v7
+        with:
+          name: t3d-linux-x86_64-debug
+          path: ${{ runner.temp }}/artifact
+
+      - name: Install Build
+        shell: bash
+        run: |
+          mkdir -p project/addons/terrain_3d/bin
+          cp -v "${{ runner.temp }}"/artifact/addons/terrain_3d/bin/* project/addons/terrain_3d/bin/
+
+      - name: Setup Godot ${{ env.GODOT_VERSION }}
+        shell: bash
+        run: |
+          curl -fsSLO "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT_VERSION}_linux.x86_64.zip" -d "${{ runner.temp }}"
+          echo "GODOT=${{ runner.temp }}/Godot_v${GODOT_VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Import Project
+        shell: bash
+        # Import errors are reported, but don't stop the tests, which fail on their own if assets are missing
+        run: timeout 600 "$GODOT" --headless --path project --import || echo "::warning::Import exited with $?"
+
+      - name: Run Tests
+        shell: bash
+        run: |
+          set +e
+          timeout 600 "$GODOT" --headless --path project res://demo/Demo.tscn -- --terrain3d-tests 2>&1 | tee test.log
+          status=${PIPESTATUS[0]}
+          if ! grep -q "===== Terrain3D tests complete:" test.log; then
+            echo "::error::The test suite didn't run"
+            exit 1
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Tests failed with exit code $status"
+          fi
+          exit $status
