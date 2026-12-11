@@ -260,8 +260,12 @@ void Terrain3DInstancer::_update_mmi_by_region(const Terrain3DRegion *p_region, 
 				Ref<Mesh> mesh = ma->get_mesh(lod);
 				if (!mesh.is_valid()) {
 					LOG(ERROR, "Mesh is null for LOD ", lod);
+					if (lod == _get_master_lod(ma)) {
+						ma->update_instance_count(-_get_mm_instance_count(mm));
+					}
 					RS->free_rid(mmi);
 					_free_multimesh(mm);
+					cell_mmi_dict.erase(cell); // Remove freed RIDs; invalidates mmi and mm
 					continue;
 				}
 				_set_multimesh_mesh(mm, mesh, xforms);
