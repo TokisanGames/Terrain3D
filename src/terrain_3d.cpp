@@ -6,6 +6,10 @@
 #include "map_sampler.h"
 #include "terrain_3d_util.h"
 
+#ifdef TERRAIN3D_TESTS
+#include "tests.h"
+#endif
+
 // Initialize static member variable
 Terrain3D::DebugLevel Terrain3D::debug_level{ ERROR };
 
@@ -1191,9 +1195,19 @@ void Terrain3D::_notification(const int p_what) {
 		case NOTIFICATION_READY: {
 			// Node is ready
 			LOG(INFO, "NOTIFICATION_READY");
-			// Optional: Run the testing suite
-			//#include "unit_testing.h"
-			//test_differs();
+#ifdef TERRAIN3D_TESTS
+			// Run the test suite if requested on the command line. See tests/tests.h
+			// Only the first Terrain3D starts them, not those created by the tests.
+			static bool tests_scheduled = false;
+			for (const String &arg : OS::get_singleton()->get_cmdline_user_args()) {
+				if (!tests_scheduled && (arg == "--terrain3d-tests" || arg.begins_with("--terrain3d-tests="))) {
+					tests_scheduled = true;
+					// Deferred so tests can add nodes to the scene once it has finished loading
+					callable_mp_static(&run_tests).call_deferred(this, arg.trim_prefix("--terrain3d-tests").trim_prefix("="));
+					break;
+				}
+			}
+#endif
 
 			// Clear editor textures - also see ENTER_TREE
 			String path = _assets.is_valid() ? _assets->get_path() : String();
