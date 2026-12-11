@@ -837,6 +837,7 @@ void Terrain3D::set_render_layers(const uint32_t p_layers) {
 	SET_IF_DIFF(_render_layers, p_layers);
 	LOG(INFO, "Setting terrain render layers to: ", p_layers);
 	if (_terrain_mesher) {
+		_terrain_mesher->set_render_layers(_render_layers);
 		_terrain_mesher->update();
 	}
 }
