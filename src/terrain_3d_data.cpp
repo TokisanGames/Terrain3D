@@ -559,6 +559,7 @@ void Terrain3DData::update_maps(const MapType p_map_type, const bool p_all_regio
 		LOG(EXTREME, "Regenerating ", REGION_MAP_VSIZE, " region map array from active regions");
 		_region_map.clear();
 		_region_map.resize(REGION_MAP_SIZE * REGION_MAP_SIZE);
+		int32_t *region_map_ptr = _region_map.ptrw();
 		_region_map_dirty = false;
 		_region_locations = TypedArray<Vector2i>(); // enforce new pointer
 		int region_id = 0;
@@ -568,7 +569,7 @@ void Terrain3DData::update_maps(const MapType p_map_type, const bool p_all_regio
 				region_id += 1; // Begin at 1 since 0 = no region
 				int map_index = get_region_map_index(region_loc);
 				if (map_index >= 0) {
-					_region_map[map_index] = region_id;
+					region_map_ptr[map_index] = region_id;
 					_region_locations.push_back(region_loc);
 				}
 			}

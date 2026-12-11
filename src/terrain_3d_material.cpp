@@ -726,8 +726,9 @@ void Terrain3DMaterial::_update_uniforms(const RID &p_material, const uint32_t p
 	TypedArray<Vector2i> region_locations = data->get_region_locations();
 	PackedVector2Array padded_locations;
 	padded_locations.resize(_max_regions);
+	Vector2 *padded_locations_ptr = padded_locations.ptrw();
 	for (int i = 0; i < MIN(region_locations.size(), _max_regions); ++i) {
-		padded_locations[i] = region_locations[i];
+		padded_locations_ptr[i] = region_locations[i];
 	}
 	RS->material_set_param(p_material, "_region_locations", padded_locations);
 

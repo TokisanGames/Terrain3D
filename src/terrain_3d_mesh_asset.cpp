@@ -19,10 +19,11 @@
 void Terrain3DMeshAsset::_clear_lod_ranges() {
 	LOG(INFO, "ID ", _id, ", ", _name, ": Clearing LOD Ranges, setting last_lod to 128");
 	_lod_ranges.resize(MAX_LOD_COUNT);
+	float *lod_ranges_ptr = _lod_ranges.ptrw();
 	for (int i = 0; i < MAX_LOD_COUNT; i++) {
-		_lod_ranges[i] = (i + 1) * Terrain3DInstancer::CELL_SIZE;
+		lod_ranges_ptr[i] = (i + 1) * Terrain3DInstancer::CELL_SIZE;
 	}
-	_lod_ranges[_last_lod] = MAX(_lod_ranges[_last_lod], 128.f);
+	lod_ranges_ptr[_last_lod] = MAX(lod_ranges_ptr[_last_lod], 128.f);
 }
 
 bool Terrain3DMeshAsset::_sort_lod_nodes(const Node *a, const Node *b) {
@@ -490,7 +491,8 @@ void Terrain3DMeshAsset::set_lod_range(const int p_lod, const real_t p_distance)
 		LOG(ERROR, "p_lod out of range. Valid range is 0 - ", _lod_ranges.size() - 1);
 		return;
 	}
-	SET_IF_DIFF(_lod_ranges[p_lod], CLAMP(float(p_distance), 0.f, 100000.f));
+	float *lod_ranges_ptr = _lod_ranges.ptrw();
+	SET_IF_DIFF(lod_ranges_ptr[p_lod], CLAMP(float(p_distance), 0.f, 100000.f));
 	set_fade_margin(_fade_margin); // Re-clamp to new LOD ranges
 	LOG(INFO, "ID ", _id, ", ", _name, ": Setting LOD ", p_lod, " visibility range: ", _lod_ranges[p_lod]);
 	LOG(DEBUG, "Emitting instancer_setting_changed, ID: ", _id);
