@@ -165,6 +165,26 @@ scons -H
 ```
 
 
+## Building as an Engine Module
+
+Terrain3D is built as a GDExtension. It could be built into the engine as a custom module, with minor modification. This would allow for a single executable or for console platforms. See [issue #978](https://github.com/TokisanGames/Terrain3D/issues/978).
+
+Some key changes have been made to make it easier to build Terrain3D as a module or a gdextension:
+* All Godot includes are included via `src/godot_compat.h`, depending on if building for godot-cpp or as an engine module.
+* Server singletons are reached through the macros `RS` (RenderingServer), `PS` (PhysicsServer), `RLDR` (ResourceLoader), and `RSVR` (ResourceSaver), defined in `src/constants.h`.
+
+The internal engine API changes often, so building Terrain3D as a module requires pinning it to a specific API. Remaining items you need to do to build it include:
+* Fill in the module block of `godot_compat.h` with the engine includes matching the godot-cpp includes above it. It already has a `UtilityFunctions` replacement for logging and the module definitions of `RLDR` and `RSVR`.
+* Handle the places where the engine's C++ API differs from godot-cpp, such as rendering and physics enum scope, shader parameter lists, `intersect_ray()`, `take_over_path()`, and `FileAccess::file_exists()`. Use `#ifdef GODOT_MODULE` where needed.
+* Add an engine module folder named `terrain_3d` with the source, and an `SCsub` and `config.py`.
+* Build Godot with `custom_modules=<path to that folder's parent>`.
+
+Notes:
+* The module folder must be named `terrain_3d`. Godot derives the module's initialization function names from the folder name, and `register_types.cpp` defines `initialize_terrain_3d_module()` and `uninitialize_terrain_3d_module()`.
+* Build both the editor and the export templates (`target=template_debug` and `target=template_release`) with the module. The official export templates do not include Terrain3D, so games exported with them will not have it.
+* In your project, delete `addons/terrain_3d/terrain.gdextension` and `addons/terrain_3d/bin/`, otherwise Godot will try to register the Terrain3D classes twice. Keep the rest of `addons/terrain_3d`, which contains the editor plugin, icons, and extras.
+
+
 ## Troubleshooting
 
 ### Debugging the source code
