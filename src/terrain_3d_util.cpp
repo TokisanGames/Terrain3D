@@ -406,6 +406,10 @@ Ref<Image> Terrain3DUtil::pack_image(const Ref<Image> &p_src_rgb, const Ref<Imag
 		LOG(ERROR, "Source Channel of Height/Roughness invalid. Cannot Pack");
 		return Ref<Image>();
 	}
+	if (p_src_ao.is_valid() && (p_ao_channel < 0 || p_ao_channel > 3)) {
+		LOG(ERROR, "Source Channel of AO invalid. Cannot Pack");
+		return Ref<Image>();
+	}
 
 	bool pack_ao = p_src_ao.is_valid();
 	if (pack_ao) {
