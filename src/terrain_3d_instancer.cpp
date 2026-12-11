@@ -1,11 +1,9 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/resource_saver.hpp>
-#include <godot_cpp/classes/world3d.hpp>
-
-#include "constants.h"
-#include "logger.h"
 #include "terrain_3d_instancer.h"
+#include "constants.h"
+#include "godot_compat.h"
+#include "logger.h"
 #include "terrain_3d_region.h"
 #include "terrain_3d_util.h"
 
@@ -302,7 +300,7 @@ void Terrain3DInstancer::_update_mmi_by_region(const Terrain3DRegion *p_region, 
 }
 
 void Terrain3DInstancer::_set_mmi_lod_ranges(RID p_mmi, const Ref<Terrain3DMeshAsset> &p_ma, const int p_lod) {
-	if (!p_mmi || p_ma.is_null()) {
+	if (!p_mmi.is_valid() || p_ma.is_null()) {
 		return;
 	}
 	int source_lod = p_lod;

@@ -3,8 +3,6 @@
 #ifndef TARGET_NODE3D_CLASS_H
 #define TARGET_NODE3D_CLASS_H
 
-#include <godot_cpp/classes/node3d.hpp>
-
 #include "constants.h"
 
 class TargetNode3D {
@@ -28,7 +26,7 @@ public:
 		if (_instance_id == 0) {
 			return nullptr;
 		}
-		Object *obj = ObjectDB::get_instance(_instance_id);
+		Object *obj = ObjectDB::get_instance(ObjectID(_instance_id));
 		return obj ? Object::cast_to<Node3D>(obj) : nullptr;
 	}
 

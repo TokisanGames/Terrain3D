@@ -1,12 +1,8 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/dir_access.hpp>
-#include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/file_access.hpp>
-#include <godot_cpp/classes/time.hpp>
-
-#include "logger.h"
 #include "terrain_3d_util.h"
+#include "godot_compat.h"
+#include "logger.h"
 
 ///////////////////////////
 // Public Functions
@@ -340,7 +336,7 @@ Ref<Image> Terrain3DUtil::load_image(const String &p_file_name, const int p_cach
 	Ref<Image> img;
 	LOG(INFO, "Attempting to load: ", p_file_name);
 	String ext = p_file_name.get_extension().to_lower();
-	PackedStringArray imgloader_extensions = PackedStringArray(Array::make("bmp", "dds", "exr", "hdr", "jpg", "jpeg", "png", "tga", "svg", "webp"));
+	const PackedStringArray imgloader_extensions = { "bmp", "dds", "exr", "hdr", "jpg", "jpeg", "png", "tga", "svg", "webp" };
 
 	// If R16 integer format (read/writeable by Krita)
 	if (ext == "r16" || ext == "raw") {
@@ -373,7 +369,7 @@ Ref<Image> Terrain3DUtil::load_image(const String &p_file_name, const int p_cach
 		// Else, see if Godot's resource loader will read it as an image: RES, TRES, etc
 	} else {
 		LOG(DEBUG, "Loading file as a resource");
-		img = ResourceLoader::get_singleton()->load(p_file_name, "", static_cast<ResourceLoader::CacheMode>(p_cache_mode));
+		img = RLDR->load(p_file_name, "", static_cast<ResourceLoader::CacheMode>(p_cache_mode));
 	}
 
 	if (!img.is_valid()) {

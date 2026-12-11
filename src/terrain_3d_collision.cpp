@@ -1,16 +1,10 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/height_map_shape3d.hpp>
-#include <godot_cpp/classes/time.hpp>
-#include <godot_cpp/classes/world3d.hpp>
-
-#include <godot_cpp/classes/scene_tree.hpp>
-
+#include "terrain_3d_collision.h"
 #include "constants.h"
+#include "godot_compat.h"
 #include "logger.h"
 #include "terrain_3d.h"
-#include "terrain_3d_collision.h"
 #include "terrain_3d_data.h"
 #include "terrain_3d_util.h"
 
@@ -34,6 +28,7 @@ Dictionary Terrain3DCollision::_get_shape_data(const Vector2i &p_position, const
 	int hshape_size = p_size + 1; // Calculate last vertex at end
 	PackedRealArray map_data = PackedRealArray();
 	map_data.resize(hshape_size * hshape_size);
+	real_t *map_data_ptr = map_data.ptrw();
 	real_t min_height = FLT_MAX;
 	real_t max_height = -FLT_MAX;
 
@@ -46,7 +41,7 @@ Dictionary Terrain3DCollision::_get_shape_data(const Vector2i &p_position, const
 			// Array Index Rotated Y=-90 - must rotate shape Y=+90 (xform below)
 			int index = hshape_size - 1 - z + x * hshape_size;
 			real_t height = data->get_modified_height(p_position + Vector2i(x, z));
-			map_data[index] = height;
+			map_data_ptr[index] = height;
 			if (!std::isnan(height)) {
 				min_height = MIN(min_height, height);
 				max_height = MAX(max_height, height);
@@ -259,6 +254,7 @@ void Terrain3DCollision::update(const Vector2i &p_region_loc, const bool p_rebui
 		grid_width = int_ceil_pow2(grid_width, 4);
 		grid.resize(grid_width * grid_width);
 		grid.fill(-1);
+		int32_t *grid_ptr = grid.ptrw();
 		Vector2i grid_offset = -V2I(grid_width / 2); // offset # cells to center of grid
 		Vector2i grid_corner = snapped_pos + grid_offset * _shape_size; // Top left of grid
 		LOG(EXTREME, "New snapped_pos: ", snapped_pos);
@@ -294,7 +290,7 @@ void Terrain3DCollision::update(const Vector2i &p_region_loc, const bool p_rebui
 				Vector2i grid_loc = (shape_pos - grid_corner) / _shape_size;
 				int idx = grid_loc.y * grid_width + grid_loc.x;
 				if (idx >= 0 && idx < grid.size()) {
-					grid[idx] = i;
+					grid_ptr[idx] = i;
 					_shape_set_disabled(i, false);
 					LOG(EXTREME, "Shape ", i, ": shape_center: ", shape_center, ", shape_pos: ", shape_pos, ", grid_loc: ",
 							grid_loc, ", index: ", idx, " active");

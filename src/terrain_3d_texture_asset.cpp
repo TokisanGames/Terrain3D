@@ -1,11 +1,9 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/image.hpp>
-
+#include "terrain_3d_texture_asset.h"
+#include "godot_compat.h"
 #include "logger.h"
 #include "terrain_3d.h"
-#include "terrain_3d_texture_asset.h"
 
 ///////////////////////////
 // Private Functions

@@ -3,8 +3,6 @@
 #ifndef LOGGER_CLASS_H
 #define LOGGER_CLASS_H
 
-#include <godot_cpp/variant/utility_functions.hpp>
-
 #include "constants.h"
 #include "terrain_3d.h"
 

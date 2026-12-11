@@ -5,16 +5,7 @@
 
 #include <functional>
 
-#include <godot_cpp/classes/image.hpp>
-#include <godot_cpp/variant/color.hpp>
-#include <godot_cpp/variant/vector2.hpp>
-#include <godot_cpp/variant/vector2i.hpp>
-#include <godot_cpp/variant/vector3.hpp>
-
-// GDExtension uses the godot namespace, custom modules do not
-#if defined(GDEXTENSION) && !defined(GODOT_MODULE)
-using namespace godot;
-#endif
+#include "godot_compat.h"
 
 // File Paths (e.g. extras)
 #define OCEAN_MATERIAL_PATH "res://addons/terrain_3d/extras/shaders/M_ocean.tres"
@@ -22,6 +13,13 @@ using namespace godot;
 // Engine Shortcuts
 #define RS RenderingServer::get_singleton()
 #define PS PhysicsServer3D::get_singleton()
+#if defined(GDEXTENSION) && !defined(GODOT_MODULE)
+#define RLDR ResourceLoader::get_singleton()
+#define RSVR ResourceSaver::get_singleton()
+#else // Engine module, see godot_compat.h
+#define RLDR ResourceLoaderSingleton::get_singleton()
+#define RSVR ResourceSaverSingleton::get_singleton()
+#endif
 #define IS_EDITOR Engine::get_singleton()->is_editor_hint()
 
 // Constants
@@ -73,7 +71,7 @@ static const Vector3 V3_UP{ 0.f, 1.f, 0.f };
 
 // Set class name for logger.h
 
-#define CLASS_NAME() const String __class__ = get_class_static() + \
+#define CLASS_NAME() const String __class__ = String(get_class_static()) + \
 		String("#") + String::num_uint64(get_instance_id()).right(4);
 
 #define CLASS_NAME_STATIC(p_name) static inline const char *__class__ = p_name;

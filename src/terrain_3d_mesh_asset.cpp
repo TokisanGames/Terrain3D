@@ -1,16 +1,8 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/editor_interface.hpp>
-#include <godot_cpp/classes/editor_paths.hpp>
-#include <godot_cpp/classes/file_access.hpp>
-#include <godot_cpp/classes/image_texture.hpp>
-#include <godot_cpp/classes/material.hpp>
-#include <godot_cpp/classes/project_settings.hpp>
-#include <godot_cpp/classes/quad_mesh.hpp>
-#include <godot_cpp/classes/standard_material3d.hpp>
-
-#include "logger.h"
 #include "terrain_3d_mesh_asset.h"
+#include "godot_compat.h"
+#include "logger.h"
 
 ///////////////////////////
 // Private Functions
@@ -19,15 +11,16 @@
 void Terrain3DMeshAsset::_clear_lod_ranges() {
 	LOG(INFO, "ID ", _id, ", ", _name, ": Clearing LOD Ranges, setting last_lod to 128");
 	_lod_ranges.resize(MAX_LOD_COUNT);
+	float *lod_ranges_ptr = _lod_ranges.ptrw();
 	for (int i = 0; i < MAX_LOD_COUNT; i++) {
-		_lod_ranges[i] = (i + 1) * Terrain3DInstancer::CELL_SIZE;
+		lod_ranges_ptr[i] = (i + 1) * Terrain3DInstancer::CELL_SIZE;
 	}
-	_lod_ranges[_last_lod] = MAX(_lod_ranges[_last_lod], 128.f);
+	lod_ranges_ptr[_last_lod] = MAX(lod_ranges_ptr[_last_lod], 128.f);
 }
 
 bool Terrain3DMeshAsset::_sort_lod_nodes(const Node *a, const Node *b) {
 	ASSERT(a && b, false);
-	return a->get_name().right(1) < b->get_name().right(1);
+	return String(a->get_name()).right(1) < String(b->get_name()).right(1);
 }
 
 Ref<ArrayMesh> Terrain3DMeshAsset::_create_generated_mesh(const GenType p_type) const {
@@ -490,7 +483,8 @@ void Terrain3DMeshAsset::set_lod_range(const int p_lod, const real_t p_distance)
 		LOG(ERROR, "p_lod out of range. Valid range is 0 - ", _lod_ranges.size() - 1);
 		return;
 	}
-	SET_IF_DIFF(_lod_ranges[p_lod], CLAMP(float(p_distance), 0.f, 100000.f));
+	float *lod_ranges_ptr = _lod_ranges.ptrw();
+	SET_IF_DIFF(lod_ranges_ptr[p_lod], CLAMP(float(p_distance), 0.f, 100000.f));
 	set_fade_margin(_fade_margin); // Re-clamp to new LOD ranges
 	LOG(INFO, "ID ", _id, ", ", _name, ": Setting LOD ", p_lod, " visibility range: ", _lod_ranges[p_lod]);
 	LOG(DEBUG, "Emitting instancer_setting_changed, ID: ", _id);
@@ -552,32 +546,34 @@ void Terrain3DMeshAsset::_validate_property(PropertyInfo &p_property) const {
 }
 
 bool Terrain3DMeshAsset::_property_can_revert(const StringName &p_name) const {
+	const String name = p_name;
 	return (
-			p_name.match("last_lod") ||
-			p_name.match("last_shadow_lod") ||
-			p_name.match("density") ||
-			p_name.match("generated_type") ||
-			(_generated_type > TYPE_NONE && (p_name.match("height_offset") || p_name.match("lod0_range"))));
+			name.match("last_lod") ||
+			name.match("last_shadow_lod") ||
+			name.match("density") ||
+			name.match("generated_type") ||
+			(_generated_type > TYPE_NONE && (name.match("height_offset") || name.match("lod0_range"))));
 }
 
 bool Terrain3DMeshAsset::_property_get_revert(const StringName &p_name, Variant &r_property) const {
-	if (p_name.match("last_lod")) {
+	const String name = p_name;
+	if (name.match("last_lod")) {
 		r_property = get_lod_count() - 1;
 		return true;
-	} else if (p_name.match("last_shadow_lod")) {
+	} else if (name.match("last_shadow_lod")) {
 		r_property = get_lod_count() - 1;
 		return true;
-	} else if (p_name.match("density")) {
+	} else if (name.match("density")) {
 		r_property = 10.f;
 		return true;
-	} else if (p_name.match("generated_type")) {
+	} else if (name.match("generated_type")) {
 		r_property = TYPE_TEXTURE_CARD;
 		return true;
 	} else if (_generated_type > TYPE_NONE) {
-		if (p_name.match("height_offset")) {
+		if (name.match("height_offset")) {
 			r_property = 0.5f;
 			return true;
-		} else if (p_name.match("lod0_range")) {
+		} else if (name.match("lod0_range")) {
 			r_property = 128.f;
 			return true;
 		}

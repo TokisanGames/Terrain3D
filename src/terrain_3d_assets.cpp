@@ -1,13 +1,8 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/environment.hpp>
-#include <godot_cpp/classes/image_texture.hpp>
-#include <godot_cpp/classes/rendering_server.hpp>
-#include <godot_cpp/classes/resource_saver.hpp>
-
-#include "logger.h"
 #include "terrain_3d_assets.h"
+#include "godot_compat.h"
+#include "logger.h"
 #include "terrain_3d_util.h"
 
 ///////////////////////////
@@ -705,7 +700,7 @@ Error Terrain3DAssets::save(const String &p_path) {
 	String path = get_path();
 	if (path.get_extension() == "tres" || path.get_extension() == "res") {
 		LOG(DEBUG, "Attempting to save external file: " + path);
-		err = ResourceSaver::get_singleton()->save(this, path, ResourceSaver::FLAG_COMPRESS);
+		err = RSVR->save(this, path, ResourceSaver::FLAG_COMPRESS);
 		if (err == OK) {
 			LOG(INFO, "File saved successfully: ", path);
 		} else {

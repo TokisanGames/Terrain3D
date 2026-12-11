@@ -1,14 +1,8 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/dir_access.hpp>
-#include <godot_cpp/classes/editor_file_system.hpp>
-#include <godot_cpp/classes/editor_interface.hpp>
-#include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/file_access.hpp>
-#include <godot_cpp/classes/resource_saver.hpp>
-
-#include "logger.h"
 #include "terrain_3d_data.h"
+#include "godot_compat.h"
+#include "logger.h"
 
 ///////////////////////////
 // Private Functions
@@ -77,7 +71,7 @@ Error Terrain3DData::_save_export_image(const MapType p_map_type, const Ref<Imag
 	} else if (p_ext == "webp") {
 		return p_img->save_webp(p_path);
 	} else if (p_ext == "res" || p_ext == "tres") {
-		return ResourceSaver::get_singleton()->save(p_img, p_path, ResourceSaver::FLAG_COMPRESS);
+		return RSVR->save(p_img, p_path, ResourceSaver::FLAG_COMPRESS);
 	}
 	return ERR_FILE_UNRECOGNIZED;
 }
@@ -433,7 +427,7 @@ void Terrain3DData::load_directory(const String &p_dir) {
 			LOG(ERROR, "Cannot get region location from file name: ", fname);
 			continue;
 		}
-		Ref<Terrain3DRegion> region = ResourceLoader::get_singleton()->load(path, "Terrain3DRegion", ResourceLoader::CACHE_MODE_REPLACE);
+		Ref<Terrain3DRegion> region = RLDR->load(path, "Terrain3DRegion", ResourceLoader::CACHE_MODE_REPLACE);
 		if (region.is_null()) {
 			LOG(ERROR, "Cannot load region at ", path);
 			continue;
@@ -469,7 +463,7 @@ void Terrain3DData::load_region(const Vector2i &p_region_loc, const String &p_di
 		LOG(ERROR, "File ", path, " doesn't exist");
 		return;
 	}
-	Ref<Terrain3DRegion> region = ResourceLoader::get_singleton()->load(path, "Terrain3DRegion", ResourceLoader::CACHE_MODE_REPLACE);
+	Ref<Terrain3DRegion> region = RLDR->load(path, "Terrain3DRegion", ResourceLoader::CACHE_MODE_REPLACE);
 	if (region.is_null()) {
 		LOG(ERROR, "Cannot load region at ", path);
 		return;
@@ -559,6 +553,7 @@ void Terrain3DData::update_maps(const MapType p_map_type, const bool p_all_regio
 		LOG(EXTREME, "Regenerating ", REGION_MAP_VSIZE, " region map array from active regions");
 		_region_map.clear();
 		_region_map.resize(REGION_MAP_SIZE * REGION_MAP_SIZE);
+		int32_t *region_map_ptr = _region_map.ptrw();
 		_region_map_dirty = false;
 		_region_locations = TypedArray<Vector2i>(); // enforce new pointer
 		int region_id = 0;
@@ -568,7 +563,7 @@ void Terrain3DData::update_maps(const MapType p_map_type, const bool p_all_regio
 				region_id += 1; // Begin at 1 since 0 = no region
 				int map_index = get_region_map_index(region_loc);
 				if (map_index >= 0) {
-					_region_map[map_index] = region_id;
+					region_map_ptr[map_index] = region_id;
 					_region_locations.push_back(region_loc);
 				}
 			}
@@ -795,8 +790,8 @@ real_t Terrain3DData::get_region_blend(const Vector2 &p_uv2) const {
 
 	real_t blend_factor = 2.0f + 126.0f * (1.0f - region_blend);
 	Vector2 f = Vector2(uv2.x - Math::floor(uv2.x), uv2.y - Math::floor(uv2.y));
-	f.x = Math::clamp(f.x, real_t(1e-8f), real_t(1.0f - 1e-8f));
-	f.y = Math::clamp(f.y, real_t(1e-8f), real_t(1.0f - 1e-8f));
+	f.x = CLAMP(f.x, real_t(1e-8f), real_t(1.0f - 1e-8f));
+	f.y = CLAMP(f.y, real_t(1e-8f), real_t(1.0f - 1e-8f));
 	Vector2 w = Vector2(1.f / (1.f + Math::exp(blend_factor * Math::log((1.f - f.x) / f.x))),
 			1.f / (1.f + Math::exp(blend_factor * Math::log((1.f - f.y) / f.y))));
 	real_t blend = Math::lerp(Math::lerp(d, c, w.x), Math::lerp(a, b, w.x), w.y);

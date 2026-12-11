@@ -1,17 +1,8 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/fast_noise_lite.hpp>
-#include <godot_cpp/classes/gradient.hpp>
-#include <godot_cpp/classes/image_texture.hpp>
-#include <godot_cpp/classes/noise_texture2d.hpp>
-#include <godot_cpp/classes/reg_ex.hpp>
-#include <godot_cpp/classes/reg_ex_match.hpp>
-#include <godot_cpp/classes/rendering_server.hpp>
-#include <godot_cpp/classes/resource_saver.hpp>
-
-#include "logger.h"
 #include "terrain_3d_material.h"
+#include "godot_compat.h"
+#include "logger.h"
 #include "terrain_3d_util.h"
 
 ///////////////////////////
@@ -289,14 +280,9 @@ String Terrain3DMaterial::_strip_comments(const String &p_shader) const {
 
 	auto vector_to_string = [](const Vector<char32_t> &p_v, int p_start = 0, int p_end = -1) {
 		const int stop = (p_end == -1) ? p_v.size() : p_end;
-		const int count = stop - p_start;
-		String result;
-		result.resize(count + 1);
-		for (int i = 0; i < count; i++) {
-			result[i] = p_v[p_start + i];
-		}
-		result[count] = 0; // Ensure string is null terminated for length() to work.
-		return result;
+		Vector<char32_t> chars = p_v.slice(p_start, stop);
+		chars.push_back(0); // Null terminate for the String constructor.
+		return String(chars.ptr());
 	};
 
 	// Main function
@@ -433,7 +419,7 @@ String Terrain3DMaterial::_inject_editor_code(const String &p_shader) const {
 	regex.instantiate();
 	regex->compile("render_mode.*;?");
 	Ref<RegExMatch> match = regex->search(shader);
-	int idx = match.is_valid() ? match->get_end() : -1;
+	int idx = match.is_valid() ? match->get_end(0) : -1;
 	if (idx < 0) {
 		LOG(DEBUG, "No render mode; cannot inject editor code");
 		return shader;
@@ -452,7 +438,7 @@ String Terrain3DMaterial::_inject_editor_code(const String &p_shader) const {
 	// Insert before fragment()
 	regex->compile("void\\s+fragment\\s*\\(");
 	match = regex->search(shader);
-	idx = match.is_valid() ? match->get_start() - 1 : -1;
+	idx = match.is_valid() ? match->get_start(0) - 1 : -1;
 	if (idx < 0) {
 		LOG(DEBUG, "No void fragment(); cannot inject editor code");
 		return shader;
@@ -483,7 +469,7 @@ String Terrain3DMaterial::_inject_editor_code(const String &p_shader) const {
 	match = regex->search(shader);
 	idx = -1;
 	if (match.is_valid()) {
-		int start_idx = match->get_end() - 1;
+		int start_idx = match->get_end(0) - 1;
 		int pair = 0;
 		for (int i = start_idx; i < shader.length(); i++) {
 			if (shader[i] == '{') {
@@ -726,8 +712,9 @@ void Terrain3DMaterial::_update_uniforms(const RID &p_material, const uint32_t p
 	TypedArray<Vector2i> region_locations = data->get_region_locations();
 	PackedVector2Array padded_locations;
 	padded_locations.resize(_max_regions);
+	Vector2 *padded_locations_ptr = padded_locations.ptrw();
 	for (int i = 0; i < MIN(region_locations.size(), _max_regions); ++i) {
-		padded_locations[i] = region_locations[i];
+		padded_locations_ptr[i] = region_locations[i];
 	}
 	RS->material_set_param(p_material, "_region_locations", padded_locations);
 
@@ -834,7 +821,7 @@ void Terrain3DMaterial::initialize(Terrain3D *p_terrain) {
 	_buffer_shader.instantiate();
 	// Create dummy texture array to avoid empty sampler2DArrays
 	if (!_generated_dummy.get_rid().is_valid()) {
-		Ref<Image> img = Image::create(1, 1, false, Image::FORMAT_RF);
+		Ref<Image> img = Image::create_empty(1, 1, false, Image::FORMAT_RF);
 		TypedArray<Image> ia = { img };
 		_generated_dummy.create(ia);
 	}
@@ -971,7 +958,7 @@ void Terrain3DMaterial::set_buffer_shader_override(const Ref<Shader> &p_shader) 
 
 void Terrain3DMaterial::set_shader_param(const StringName &p_name, const Variant &p_value) {
 	LOG(INFO, "Setting shader parameter: ", p_name, " = ", p_value);
-	if (p_name.begins_with("_") && _material.is_valid()) {
+	if (String(p_name).begins_with("_") && _material.is_valid()) {
 		RS->material_set_param(_material, p_name, p_value);
 	} else {
 		_set(p_name, p_value);
@@ -981,7 +968,7 @@ void Terrain3DMaterial::set_shader_param(const StringName &p_name, const Variant
 Variant Terrain3DMaterial::get_shader_param(const StringName &p_name) const {
 	LOG(INFO, "Getting shader parameter: ", p_name);
 	Variant value;
-	if (p_name.begins_with("_") && _material.is_valid()) {
+	if (String(p_name).begins_with("_") && _material.is_valid()) {
 		value = RS->material_get_param(_material, p_name);
 	} else {
 		_get(p_name, value);
@@ -1206,7 +1193,7 @@ Error Terrain3DMaterial::save(const String &p_path) {
 	String path = get_path();
 	if (path.get_extension() == "tres" || path.get_extension() == "res") {
 		LOG(DEBUG, "Attempting to save external file: " + path);
-		err = ResourceSaver::get_singleton()->save(this, path, ResourceSaver::FLAG_COMPRESS);
+		err = RSVR->save(this, path, ResourceSaver::FLAG_COMPRESS);
 		if (err == OK) {
 			LOG(INFO, "File saved successfully: ", path);
 		} else {
@@ -1257,14 +1244,14 @@ void Terrain3DMaterial::_get_property_list(List<PropertyInfo> *p_list) const {
 		}
 
 		// Filter out private uniforms that start with _ and nulls
-		if (!name.begins_with("_") && !name.is_empty()) {
+		if (!String(name).begins_with("_") && !name.is_empty()) {
 			uint64_t use = dict["usage"];
 			if (use == PROPERTY_USAGE_GROUP) {
-				PackedStringArray split_name = name.split("::");
+				PackedStringArray split_name = String(name).split("::");
 				dict["name"] = split_name[MAX(split_name.size() - 1, 0)].capitalize();
 				// Ensure sub groups are batched with their parent group
 				current_group = split_name[0].capitalize();
-				dict["usage"] = name.contains("::") ? PROPERTY_USAGE_SUBGROUP : PROPERTY_USAGE_GROUP;
+				dict["usage"] = String(name).contains("::") ? PROPERTY_USAGE_SUBGROUP : PROPERTY_USAGE_GROUP;
 			} else {
 				// Filter out duplicate non-groups entries from displacement buffer shader
 				if (new_active_params.has(name)) {
@@ -1273,7 +1260,7 @@ void Terrain3DMaterial::_get_property_list(List<PropertyInfo> *p_list) const {
 				dict["usage"] = PROPERTY_USAGE_EDITOR;
 			}
 			// Filter out extraneous parameters from the inspector if they are not present in the terrain shader.
-			if (i >= buffer_param && (!new_active_params.has(name) && use != PROPERTY_USAGE_GROUP) && !current_group.contains("Displacement")) {
+			if (i >= buffer_param && (!new_active_params.has(name) && use != PROPERTY_USAGE_GROUP) && !String(current_group).contains("Displacement")) {
 				LOG(INFO, "Displacement buffer has active parameter: ", name, " not present in terrain shader.");
 				continue;
 			}

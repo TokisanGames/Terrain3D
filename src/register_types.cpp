@@ -4,8 +4,7 @@
 #include <gdextension_interface.h>
 #endif
 
-#include <godot_cpp/core/class_db.hpp>
-
+#include "godot_compat.h"
 #include "register_types.h"
 #include "terrain_3d.h"
 #include "terrain_3d_editor.h"
