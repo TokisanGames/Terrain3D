@@ -1,14 +1,8 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/dir_access.hpp>
-#include <godot_cpp/classes/editor_file_system.hpp>
-#include <godot_cpp/classes/editor_interface.hpp>
-#include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/file_access.hpp>
-#include <godot_cpp/classes/resource_saver.hpp>
-
-#include "logger.h"
 #include "terrain_3d_data.h"
+#include "godot_compat.h"
+#include "logger.h"
 
 ///////////////////////////
 // Private Functions

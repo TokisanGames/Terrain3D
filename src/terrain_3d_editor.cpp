@@ -1,14 +1,11 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/time.hpp>
-#include <godot_cpp/variant/callable.hpp>
-
+#include "terrain_3d_editor.h"
 #include "constants.h"
+#include "godot_compat.h"
 #include "logger.h"
 #include "terrain_3d.h"
 #include "terrain_3d_data.h"
-#include "terrain_3d_editor.h"
 #include "terrain_3d_util.h"
 
 ///////////////////////////

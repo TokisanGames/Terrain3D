@@ -1,16 +1,8 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/editor_interface.hpp>
-#include <godot_cpp/classes/editor_paths.hpp>
-#include <godot_cpp/classes/file_access.hpp>
-#include <godot_cpp/classes/image_texture.hpp>
-#include <godot_cpp/classes/material.hpp>
-#include <godot_cpp/classes/project_settings.hpp>
-#include <godot_cpp/classes/quad_mesh.hpp>
-#include <godot_cpp/classes/standard_material3d.hpp>
-
-#include "logger.h"
 #include "terrain_3d_mesh_asset.h"
+#include "godot_compat.h"
+#include "logger.h"
 
 ///////////////////////////
 // Private Functions

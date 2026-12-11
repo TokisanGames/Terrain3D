@@ -4,8 +4,6 @@
 #include "logger.h"
 #include "terrain_3d_data.h"
 #include "terrain_3d_util.h"
-#include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/resource_saver.hpp>
 
 /////////////////////
 // Public Functions

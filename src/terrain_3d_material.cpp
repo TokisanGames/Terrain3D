@@ -1,17 +1,8 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/fast_noise_lite.hpp>
-#include <godot_cpp/classes/gradient.hpp>
-#include <godot_cpp/classes/image_texture.hpp>
-#include <godot_cpp/classes/noise_texture2d.hpp>
-#include <godot_cpp/classes/reg_ex.hpp>
-#include <godot_cpp/classes/reg_ex_match.hpp>
-#include <godot_cpp/classes/rendering_server.hpp>
-#include <godot_cpp/classes/resource_saver.hpp>
-
-#include "logger.h"
 #include "terrain_3d_material.h"
+#include "godot_compat.h"
+#include "logger.h"
 #include "terrain_3d_util.h"
 
 ///////////////////////////

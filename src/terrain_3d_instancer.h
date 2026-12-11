@@ -3,14 +3,8 @@
 #ifndef TERRAIN3D_INSTANCER_CLASS_H
 #define TERRAIN3D_INSTANCER_CLASS_H
 
-#include <godot_cpp/classes/multi_mesh.hpp>
-#include <godot_cpp/classes/multi_mesh_instance3d.hpp>
-#include <godot_cpp/templates/hash_map.hpp>
-#include <godot_cpp/templates/hash_set.hpp>
-#include <godot_cpp/templates/local_vector.hpp>
-#include <godot_cpp/templates/pair.hpp>
-
 #include "constants.h"
+#include "terrain_3d_mesh_asset.h"
 #include "terrain_3d_region.h"
 
 class Terrain3D;

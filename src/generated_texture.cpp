@@ -1,7 +1,5 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/rendering_server.hpp>
-
 #include "generated_texture.h"
 #include "logger.h"
 #include "terrain_3d.h"

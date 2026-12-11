@@ -1,23 +1,8 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/compositor.hpp>
-#include <godot_cpp/classes/directional_light3d.hpp>
-#include <godot_cpp/classes/editor_interface.hpp>
-#include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/environment.hpp>
-#include <godot_cpp/classes/label3d.hpp>
-#include <godot_cpp/classes/os.hpp>
-#include <godot_cpp/classes/physics_direct_space_state3d.hpp>
-#include <godot_cpp/classes/physics_ray_query_parameters3d.hpp>
-#include <godot_cpp/classes/project_settings.hpp>
-#include <godot_cpp/classes/quad_mesh.hpp>
-#include <godot_cpp/classes/shader_material.hpp>
-#include <godot_cpp/classes/surface_tool.hpp>
-#include <godot_cpp/classes/viewport_texture.hpp>
-#include <godot_cpp/classes/world3d.hpp>
-
-#include "logger.h"
 #include "terrain_3d.h"
+#include "godot_compat.h"
+#include "logger.h"
 #include "terrain_3d_util.h"
 
 // Initialize static member variable

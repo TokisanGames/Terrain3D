@@ -3,8 +3,6 @@
 #ifndef TARGET_NODE3D_CLASS_H
 #define TARGET_NODE3D_CLASS_H
 
-#include <godot_cpp/classes/node3d.hpp>
-
 #include "constants.h"
 
 class TargetNode3D {

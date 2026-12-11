@@ -1,13 +1,8 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include <godot_cpp/classes/engine.hpp>
-#include <godot_cpp/classes/environment.hpp>
-#include <godot_cpp/classes/image_texture.hpp>
-#include <godot_cpp/classes/rendering_server.hpp>
-#include <godot_cpp/classes/resource_saver.hpp>
-
-#include "logger.h"
 #include "terrain_3d_assets.h"
+#include "godot_compat.h"
+#include "logger.h"
 #include "terrain_3d_util.h"
 
 ///////////////////////////

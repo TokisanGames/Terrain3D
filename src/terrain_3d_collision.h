@@ -3,11 +3,6 @@
 #ifndef TERRAIN3D_COLLISION_CLASS_H
 #define TERRAIN3D_COLLISION_CLASS_H
 
-#include <godot_cpp/classes/collision_shape3d.hpp>
-#include <godot_cpp/classes/physics_material.hpp>
-#include <godot_cpp/classes/static_body3d.hpp>
-#include <godot_cpp/templates/local_vector.hpp>
-
 #include "constants.h"
 #include "terrain_3d_util.h"
 

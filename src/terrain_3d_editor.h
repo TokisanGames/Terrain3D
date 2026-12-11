@@ -3,11 +3,10 @@
 #ifndef TERRAIN3D_EDITOR_CLASS_H
 #define TERRAIN3D_EDITOR_CLASS_H
 
-#include <godot_cpp/classes/image.hpp>
-#include <godot_cpp/classes/image_texture.hpp>
-
-#include "terrain_3d.h"
+#include "constants.h"
 #include "terrain_3d_region.h"
+
+class Terrain3D;
 
 class Terrain3DEditor : public Object {
 	GDCLASS(Terrain3DEditor, Object);
