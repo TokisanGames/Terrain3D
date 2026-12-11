@@ -157,6 +157,9 @@ void Terrain3DAssets::_set_asset(const AssetType p_type, const int p_id, const R
 	int id = CLAMP(p_id, 0, list.size());
 	// Delete asset if null
 	if (p_asset.is_null()) {
+		if (id >= list.size()) {
+			return;
+		}
 		// If final asset, remove it
 		if (id == list.size() - 1) {
 			LOG(DEBUG, "Deleting asset id: ", id);
