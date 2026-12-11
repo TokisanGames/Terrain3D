@@ -461,6 +461,7 @@ void Terrain3DMeshAsset::set_last_lod(const int p_lod) {
 	if (_shadow_impostor > _last_lod) {
 		_shadow_impostor = _last_lod;
 	}
+	set_fade_margin(_fade_margin); // Re-clamp to new LOD count
 	LOG(INFO, "ID ", _id, ", ", _name, ": Setting last LOD: ", _last_lod);
 	LOG(DEBUG, "Emitting instancer_setting_changed, ID: ", _id);
 	emit_signal("instancer_setting_changed", _id);
@@ -490,6 +491,7 @@ void Terrain3DMeshAsset::set_lod_range(const int p_lod, const real_t p_distance)
 		return;
 	}
 	SET_IF_DIFF(_lod_ranges[p_lod], CLAMP(float(p_distance), 0.f, 100000.f));
+	set_fade_margin(_fade_margin); // Re-clamp to new LOD ranges
 	LOG(INFO, "ID ", _id, ", ", _name, ": Setting LOD ", p_lod, " visibility range: ", _lod_ranges[p_lod]);
 	LOG(DEBUG, "Emitting instancer_setting_changed, ID: ", _id);
 	emit_signal("instancer_setting_changed", _id);
