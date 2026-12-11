@@ -502,8 +502,11 @@ RID Terrain3DInstancer::_create_multimesh(const int p_mesh_id, const int p_lod, 
 	PackedFloat32Array buffer;
 	buffer.resize(count * 16);
 	float *w = buffer.ptrw();
+	AABB aabb;
 	for (int i = 0; i < count; i++) {
 		const Transform3D t = p_xforms[i];
+		const AABB xaabb = t.xform(mesh_aabb);
+		aabb = (i == 0) ? xaabb : aabb.merge(xaabb);
 		const Color c = (i < p_colors.size()) ? p_colors[i] : Color(1.f, 1.f, 1.f, 1.f);
 		float *d = w + i * 16;
 		d[0] = t.basis.rows[0][0];
@@ -523,7 +526,7 @@ RID Terrain3DInstancer::_create_multimesh(const int p_mesh_id, const int p_lod, 
 		d[14] = c.b;
 		d[15] = c.a;
 	}
-	info.aabb = _get_xforms_aabb(p_xforms, mesh_aabb);
+	info.aabb = aabb;
 	mm = RS->multimesh_create();
 	RS->multimesh_allocate_data(mm, count, RenderingServer::MULTIMESH_TRANSFORM_3D, true, false, false);
 	RS->multimesh_set_mesh(mm, mesh->get_rid());
@@ -539,22 +542,16 @@ void Terrain3DInstancer::_set_multimesh_mesh(const RID &p_mm, const Ref<Mesh> &p
 	const AABB mesh_aabb = p_mesh->get_aabb();
 	if (info && info->mesh_aabb != mesh_aabb) {
 		info->mesh_aabb = mesh_aabb;
-		info->aabb = _get_xforms_aabb(p_xforms, mesh_aabb);
+		for (int i = 0; i < p_xforms.size(); i++) {
+			const AABB xaabb = Transform3D(p_xforms[i]).xform(mesh_aabb);
+			info->aabb = (i == 0) ? xaabb : info->aabb.merge(xaabb);
+		}
 	}
 }
 
 void Terrain3DInstancer::_free_multimesh(const RID &p_mm) {
 	_mm_info.erase(p_mm);
 	RS->free_rid(p_mm);
-}
-
-AABB Terrain3DInstancer::_get_xforms_aabb(const TypedArray<Transform3D> &p_xforms, const AABB &p_mesh_aabb) {
-	AABB aabb;
-	for (int i = 0; i < p_xforms.size(); i++) {
-		const AABB xaabb = Transform3D(p_xforms[i]).xform(p_mesh_aabb);
-		aabb = (i == 0) ? xaabb : aabb.merge(xaabb);
-	}
-	return aabb;
 }
 
 int Terrain3DInstancer::_get_mm_instance_count(const RID &p_mm) const {
@@ -636,6 +633,7 @@ void Terrain3DInstancer::destroy() {
 	for (int m = 0; m < mesh_count; m++) {
 		_destroy_mmi_by_mesh(m);
 	}
+	_mm_info.clear();
 }
 
 void Terrain3DInstancer::clear_by_mesh(const int p_mesh_id) {
