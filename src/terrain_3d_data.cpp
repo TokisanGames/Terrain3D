@@ -790,8 +790,8 @@ real_t Terrain3DData::get_region_blend(const Vector2 &p_uv2) const {
 
 	real_t blend_factor = 2.0f + 126.0f * (1.0f - region_blend);
 	Vector2 f = Vector2(uv2.x - Math::floor(uv2.x), uv2.y - Math::floor(uv2.y));
-	f.x = Math::clamp(f.x, real_t(1e-8f), real_t(1.0f - 1e-8f));
-	f.y = Math::clamp(f.y, real_t(1e-8f), real_t(1.0f - 1e-8f));
+	f.x = CLAMP(f.x, real_t(1e-8f), real_t(1.0f - 1e-8f));
+	f.y = CLAMP(f.y, real_t(1e-8f), real_t(1.0f - 1e-8f));
 	Vector2 w = Vector2(1.f / (1.f + Math::exp(blend_factor * Math::log((1.f - f.x) / f.x))),
 			1.f / (1.f + Math::exp(blend_factor * Math::log((1.f - f.y) / f.y))));
 	real_t blend = Math::lerp(Math::lerp(d, c, w.x), Math::lerp(a, b, w.x), w.y);

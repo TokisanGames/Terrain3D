@@ -300,7 +300,7 @@ void Terrain3DInstancer::_update_mmi_by_region(const Terrain3DRegion *p_region, 
 }
 
 void Terrain3DInstancer::_set_mmi_lod_ranges(RID p_mmi, const Ref<Terrain3DMeshAsset> &p_ma, const int p_lod) {
-	if (!p_mmi || p_ma.is_null()) {
+	if (!p_mmi.is_valid() || p_ma.is_null()) {
 		return;
 	}
 	int source_lod = p_lod;

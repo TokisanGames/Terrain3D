@@ -280,14 +280,9 @@ String Terrain3DMaterial::_strip_comments(const String &p_shader) const {
 
 	auto vector_to_string = [](const Vector<char32_t> &p_v, int p_start = 0, int p_end = -1) {
 		const int stop = (p_end == -1) ? p_v.size() : p_end;
-		const int count = stop - p_start;
-		String result;
-		result.resize(count + 1);
-		for (int i = 0; i < count; i++) {
-			result[i] = p_v[p_start + i];
-		}
-		result[count] = 0; // Ensure string is null terminated for length() to work.
-		return result;
+		Vector<char32_t> chars = p_v.slice(p_start, stop);
+		chars.push_back(0); // Null terminate for the String constructor.
+		return String(chars.ptr());
 	};
 
 	// Main function
@@ -424,7 +419,7 @@ String Terrain3DMaterial::_inject_editor_code(const String &p_shader) const {
 	regex.instantiate();
 	regex->compile("render_mode.*;?");
 	Ref<RegExMatch> match = regex->search(shader);
-	int idx = match.is_valid() ? match->get_end() : -1;
+	int idx = match.is_valid() ? match->get_end(0) : -1;
 	if (idx < 0) {
 		LOG(DEBUG, "No render mode; cannot inject editor code");
 		return shader;
@@ -443,7 +438,7 @@ String Terrain3DMaterial::_inject_editor_code(const String &p_shader) const {
 	// Insert before fragment()
 	regex->compile("void\\s+fragment\\s*\\(");
 	match = regex->search(shader);
-	idx = match.is_valid() ? match->get_start() - 1 : -1;
+	idx = match.is_valid() ? match->get_start(0) - 1 : -1;
 	if (idx < 0) {
 		LOG(DEBUG, "No void fragment(); cannot inject editor code");
 		return shader;
@@ -474,7 +469,7 @@ String Terrain3DMaterial::_inject_editor_code(const String &p_shader) const {
 	match = regex->search(shader);
 	idx = -1;
 	if (match.is_valid()) {
-		int start_idx = match->get_end() - 1;
+		int start_idx = match->get_end(0) - 1;
 		int pair = 0;
 		for (int i = start_idx; i < shader.length(); i++) {
 			if (shader[i] == '{') {
@@ -826,7 +821,7 @@ void Terrain3DMaterial::initialize(Terrain3D *p_terrain) {
 	_buffer_shader.instantiate();
 	// Create dummy texture array to avoid empty sampler2DArrays
 	if (!_generated_dummy.get_rid().is_valid()) {
-		Ref<Image> img = Image::create(1, 1, false, Image::FORMAT_RF);
+		Ref<Image> img = Image::create_empty(1, 1, false, Image::FORMAT_RF);
 		TypedArray<Image> ia = { img };
 		_generated_dummy.create(ia);
 	}
