@@ -519,7 +519,8 @@ real_t Terrain3DMeshAsset::get_lod_range_end(const int p_lod) const {
 }
 
 void Terrain3DMeshAsset::set_fade_margin(const real_t p_fade_margin) {
-	int max_range = CLAMP(_lod_ranges[1] - _lod_ranges[0], 0.f, 64.f);
+	// Limit to the gap between LOD0 and LOD1, or 64 if there is only one LOD
+	real_t max_range = (_last_lod > 0) ? CLAMP(_lod_ranges[1] - _lod_ranges[0], 0.f, 64.f) : 64.f;
 	SET_IF_DIFF(_fade_margin, CLAMP(p_fade_margin, 0.f, max_range));
 	LOG(INFO, "ID ", _id, ", ", _name, ": Setting visibility margin: ", _fade_margin);
 	LOG(DEBUG, "Emitting instancer_setting_changed, ID: ", _id);
