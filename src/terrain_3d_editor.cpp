@@ -316,7 +316,7 @@ void Terrain3DEditor::_operate_map(const Vector3 &p_global_position, const real_
 				bool autoshader = is_auto(src.r);
 				// Lookup to shift values saved to control map so that 0 (default) is the first entry
 				// Shader scale array is aligned to match this.
-				std::array<uint32_t, 8> scale_align = { 5, 6, 7, 0, 1, 2, 3, 4 };
+				const uint32_t scale_align[8] = { 5, 6, 7, 0, 1, 2, 3, 4 };
 
 				switch (_tool) {
 					case TEXTURE: {
