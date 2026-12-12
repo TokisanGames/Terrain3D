@@ -459,28 +459,33 @@ void Terrain3D::_generate_triangle_pair(PackedVector3Array &p_vertices, PackedVe
 		}
 	}
 
-	// Get control pixels. Always float: control map is packed as a float32
-	// Color component regardless of engine precision.
-	float val = _data->get_pixel_descaled(TYPE_CONTROL, v1g).r;
-	uint32_t ctrl1 = (std::isnan(val)) ? UINT32_MAX : as_uint(val);
-	val = _data->get_pixel_descaled(TYPE_CONTROL, v2g).r;
-	uint32_t ctrl2 = (std::isnan(val)) ? UINT32_MAX : as_uint(val);
-	val = _data->get_pixel_descaled(TYPE_CONTROL, v3g).r;
-	uint32_t ctrl3 = (std::isnan(val)) ? UINT32_MAX : as_uint(val);
-	val = _data->get_pixel_descaled(TYPE_CONTROL, v4g).r;
-	uint32_t ctrl4 = (std::isnan(val)) ? UINT32_MAX : as_uint(val);
+	// Get control pixels where there's a region. Check for a region rather than NaN, as valid control
+	// values can have the bit pattern of NaN.
+	auto get_control = [&](const Vector2i &p_vgrid, uint32_t &r_control) -> bool {
+		const Terrain3DRegion *region = _data->get_region_ptr(V2I_DIVIDE_FLOOR(p_vgrid, _region_size));
+		if (!region || region->is_deleted()) {
+			return false;
+		}
+		r_control = as_uint(_data->get_pixel_descaled(TYPE_CONTROL, p_vgrid).r);
+		return true;
+	};
+	uint32_t ctrl1, ctrl2, ctrl3, ctrl4;
+	const bool valid1 = get_control(v1g, ctrl1);
+	const bool valid2 = get_control(v2g, ctrl2);
+	const bool valid3 = get_control(v3g, ctrl3);
+	const bool valid4 = get_control(v4g, ctrl4);
 
 	// Holes are only where the control map is valid and the bit is set
-	bool hole1 = ctrl1 != UINT32_MAX && is_hole(ctrl1);
-	bool hole2 = ctrl2 != UINT32_MAX && is_hole(ctrl2);
-	bool hole3 = ctrl3 != UINT32_MAX && is_hole(ctrl3);
-	bool hole4 = ctrl4 != UINT32_MAX && is_hole(ctrl4);
+	bool hole1 = valid1 && is_hole(ctrl1);
+	bool hole2 = valid2 && is_hole(ctrl2);
+	bool hole3 = valid3 && is_hole(ctrl3);
+	bool hole4 = valid4 && is_hole(ctrl4);
 
 	// Navigation is where the control map is valid and the bit is set, or it's the region edge and nav1 is set
-	bool nav1 = (ctrl1 != UINT32_MAX && is_nav(ctrl1));
-	bool nav2 = (ctrl2 != UINT32_MAX && is_nav(ctrl2)) || (nan2 && nav1);
-	bool nav3 = (ctrl3 != UINT32_MAX && is_nav(ctrl3)) || (nan3 && nav1);
-	bool nav4 = (ctrl4 != UINT32_MAX && is_nav(ctrl4)) || (nan4 && nav1);
+	bool nav1 = (valid1 && is_nav(ctrl1));
+	bool nav2 = (valid2 && is_nav(ctrl2)) || (nan2 && nav1);
+	bool nav3 = (valid3 && is_nav(ctrl3)) || (nan3 && nav1);
+	bool nav4 = (valid4 && is_nav(ctrl4)) || (nan4 && nav1);
 
 	const real_t vs = _vertex_spacing;
 	Vector3 v1(v1g.x * vs, h1, v1g.y * vs);

@@ -777,16 +777,14 @@ float Terrain3DEditor::_average(const AverageMode p_mode, const Vector3 &p_globa
 			break;
 	}
 
-	Color pixel;
-	float left, right, up, down;
-	pixel = data->get_pixel(map_type, left_position);
-	left = std::isnan(pixel.r) ? p_nan_val : pixel[index];
-	pixel = data->get_pixel(map_type, right_position);
-	right = std::isnan(pixel.r) ? p_nan_val : pixel[index];
-	pixel = data->get_pixel(map_type, up_position);
-	up = std::isnan(pixel.r) ? p_nan_val : pixel[index];
-	pixel = data->get_pixel(map_type, down_position);
-	down = std::isnan(pixel.r) ? p_nan_val : pixel[index];
+	// Check for a region rather than NaN, as valid control values can have the bit pattern of NaN
+	auto get_value = [&](const Vector3 &p_position) -> float {
+		return data->has_regionp(p_position) ? data->get_pixel(map_type, p_position)[index] : p_nan_val;
+	};
+	const float left = get_value(left_position);
+	const float right = get_value(right_position);
+	const float up = get_value(up_position);
+	const float down = get_value(down_position);
 
 	if (p_mode == AVG_BLEND) {
 		if (p_alt) {

@@ -313,10 +313,12 @@ inline void Terrain3DData::set_control(const Vector3 &p_global_position, const u
 }
 
 inline uint32_t Terrain3DData::get_control(const Vector3 &p_global_position) const {
-	// Always float: control map is packed as a float32 Color component
-	// regardless of engine precision.
-	float val = get_pixel(TYPE_CONTROL, p_global_position).r;
-	return (std::isnan(val)) ? UINT32_MAX : as_uint(val);
+	// Check for a region rather than NaN, as valid control values can have the bit pattern of NaN
+	const Terrain3DRegion *region = get_region_ptr(get_region_location(p_global_position));
+	if (!region || region->is_deleted()) {
+		return UINT32_MAX;
+	}
+	return as_uint(get_pixel(TYPE_CONTROL, p_global_position).r);
 }
 
 inline void Terrain3DData::set_control_base_id(const Vector3 &p_global_position, const uint8_t p_base) {
