@@ -184,6 +184,26 @@ void Terrain3DEditor::_operate_map(const Vector3 &p_global_position, const real_
 	// need to track if _added_removed_locations has changed between now and the end of the loop
 	int regions_added_removed = _added_removed_locations.size();
 
+	// Erode reads neighboring heights, so read them all before the brush loop changes any. Otherwise
+	// pixels would read neighbors already eroded earlier in the loop, and erosion would depend on
+	// loop order. Stored heights are read, as the world background isn't sculpted.
+	Rect2i erode_rect;
+	PackedRealArray erode_heights;
+	if (map_type == TYPE_HEIGHT && _operation == ERODE) {
+		const Vector3 brush_begin = p_global_position - Vector3(brush_size, 0.f, brush_size) * .5f + Vector3(.5f, 0.f, .5f);
+		const Vector2i begin = data->world_to_vgrid(brush_begin) - V2I(ERODE_RADIUS);
+		const Vector2i end = data->world_to_vgrid(brush_begin + Vector3(brush_size, 0.f, brush_size)) + V2I(ERODE_RADIUS + 1);
+		erode_rect = Rect2i(begin, end - begin);
+		erode_heights.resize(erode_rect.get_area());
+		real_t *heights = erode_heights.ptrw();
+		MapSampler sampler(data);
+		for (int z = begin.y; z < end.y; z++) {
+			for (int x = begin.x; x < end.x; x++) {
+				*heights++ = sampler.get_height(Vector2i(x, z));
+			}
+		}
+	}
+
 	for (real_t x = 0.f; x < brush_size; x += vertex_spacing) {
 		for (real_t y = 0.f; y < brush_size; y += vertex_spacing) {
 			Vector2 brush_offset = Vector2(x, y) - (V2(brush_size) * .5f);
@@ -298,7 +318,7 @@ void Terrain3DEditor::_operate_map(const Vector3 &p_global_position, const real_
 					}
 					case ERODE: {
 						if (!Math::is_zero_approx(brush_alpha * strength)) {
-							destf = _erode(brush_global_position, srcf, brush_alpha * strength);
+							destf = _erode(erode_heights, erode_rect, data->world_to_vgrid(brush_global_position), srcf, brush_alpha * strength);
 						}
 						break;
 					}
@@ -827,27 +847,28 @@ Color Terrain3DEditor::_average(const Vector3 &p_global_position, const Color &p
 			.linear_to_srgb();
 }
 
-// Morphological (min-filter) erosion, adapted from Zylann's HTerrain
-// erode.gdshader (github.com/Zylann/godot_heightmap_plugin,
-// tools/brush/shaders/erode.gdshader)
-real_t Terrain3DEditor::_erode(const Vector3 &p_global_position, const real_t p_base, const real_t p_weight) const {
-	IS_DATA_INIT(NAN);
-	Terrain3DData *data = _terrain->get_data();
-	real_t vertex_spacing = _terrain->get_vertex_spacing();
-	const int radius = 3;
+// Morphological (min-filter) erosion, adapted from Zylann's HTerrain erode.gdshader
+// (github.com/Zylann/godot_heightmap_plugin, tools/brush/shaders/erode.gdshader)
+// Lowers p_base toward the lowest neighbor within ERODE_RADIUS, plus a penalty for distance beyond
+// the radius, blended by p_weight. Reads neighbors of p_vgrid from p_heights, the heights of p_rect
+// read before the brush loop. Neighbors outside of regions (NAN) are skipped.
+real_t Terrain3DEditor::_erode(const PackedRealArray &p_heights, const Rect2i &p_rect, const Vector2i &p_vgrid, const real_t p_base, const real_t p_weight) const {
+	const real_t *heights = p_heights.ptr();
 	real_t eroded_height = p_base;
-	for (int y = -radius; y <= radius; y++) {
-		for (int x = -radius; x <= radius; x++) {
-			if (y == 0 && x == 0) {
+	for (int z = -ERODE_RADIUS; z <= ERODE_RADIUS; z++) {
+		for (int x = -ERODE_RADIUS; x <= ERODE_RADIUS; x++) {
+			if (z == 0 && x == 0) {
 				continue;
 			}
-			Vector3 sample_pos = p_global_position + Vector3(real_t(x) * vertex_spacing, 0.f, real_t(y) * vertex_spacing);
-			real_t neighbor_height = data->get_height(sample_pos);
+			const Vector2i pos = p_vgrid + Vector2i(x, z) - p_rect.position;
+			if (pos.x < 0 || pos.y < 0 || pos.x >= p_rect.size.x || pos.y >= p_rect.size.y) {
+				continue;
+			}
+			const real_t neighbor_height = heights[pos.y * p_rect.size.x + pos.x];
 			if (std::isnan(neighbor_height)) {
 				continue;
 			}
-			real_t dist = Vector2i(x, y).length();
-			real_t falloff = MAX(dist - real_t(radius), 0.f);
+			const real_t falloff = MAX(Vector2(x, z).length() - real_t(ERODE_RADIUS), 0.f);
 			eroded_height = MIN(eroded_height, neighbor_height + falloff);
 		}
 	}

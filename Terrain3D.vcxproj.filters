@@ -146,6 +146,9 @@
     <ClCompile Include="tests\test_differs.cpp">
       <Filter>6. C++</Filter>
     </ClCompile>
+    <ClCompile Include="tests\test_editor.cpp">
+      <Filter>6. C++</Filter>
+    </ClCompile>
     <ClCompile Include="tests\test_height.cpp">
       <Filter>6. C++</Filter>
     </ClCompile>

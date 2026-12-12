@@ -182,6 +182,7 @@
     <ClCompile Include="tests\test_collision.cpp" />
     <ClCompile Include="tests\test_data.cpp" />
     <ClCompile Include="tests\test_differs.cpp" />
+    <ClCompile Include="tests\test_editor.cpp" />
     <ClCompile Include="tests\test_height.cpp" />
     <ClCompile Include="tests\test_properties.cpp" />
     <ClCompile Include="tests\test_region.cpp" />

@@ -72,6 +72,8 @@ public: // Constants
 	};
 
 private:
+	static inline const int ERODE_RADIUS = 3; // Vertices around each brush vertex that erode reads
+
 	Terrain3D *_terrain = nullptr;
 
 	// Painter settings & variables
@@ -100,7 +102,7 @@ private:
 	void _apply_undo(const Dictionary &p_data);
 	float _average(const AverageMode p_mode, const Vector3 &p_global_position, const float p_base, const float p_nan_val = 0.f, bool p_alt = false) const;
 	Color _average(const Vector3 &p_global_position, const Color &p_base) const;
-	real_t _erode(const Vector3 &p_global_position, const real_t p_base, const real_t p_weight) const;
+	real_t _erode(const PackedRealArray &p_heights, const Rect2i &p_rect, const Vector2i &p_vgrid, const real_t p_base, const real_t p_weight) const;
 
 public:
 	Terrain3DEditor() {}
