@@ -73,6 +73,11 @@ The mouse must be in the 3D Viewport with Terrain3D selected for these to work.
 * <kbd>Alt + LMB</kbd> - **Lift floors**: Lifts up lower portions of the terrain without affecting higher terrain. Use it along the bottom of cliff faces. See [videos demonstrating before and after](https://github.com/TokisanGames/Terrain3D/pull/409). 
 * <kbd>Ctrl + Alt + LMB</kbd> - **Flatten peaks**: Reduces peaks and ridges without affecting lower terrain around it.
 
+### Erode Tool
+
+* <kbd>LMB</kbd> - **Erode** the terrain: Wears peaks, ridges, and sharp edges down toward the lowest terrain within 3 vertices, as weathering would. Lower strength erodes more gradually.
+* <kbd>Shift + LMB</kbd> - **Smooth** the terrain height.
+
 ### Height Tool
 
 * <kbd>LMB</kbd> - **Flatten** the terrain at the height set on the [settings bar](user_interface.md#tool-settings-bar).

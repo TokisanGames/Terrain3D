@@ -20,6 +20,7 @@ const TestSuite SUITES[] = {
 	{ "collision", test_collision },
 	{ "assets", test_assets },
 	{ "properties", test_properties },
+	{ "editor", test_editor },
 };
 
 } // namespace

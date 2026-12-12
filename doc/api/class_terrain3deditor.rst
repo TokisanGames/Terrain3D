@@ -110,11 +110,19 @@ Averaging operations.
 
 Gradient operations.
 
+.. _class_Terrain3DEditor_constant_ERODE:
+
+.. rst-class:: classref-enumeration-constant
+
+:ref:`Operation<enum_Terrain3DEditor_Operation>` **ERODE** = ``5``
+
+Erosion operations. Wears peaks and ridges down toward the lowest height nearby.
+
 .. _class_Terrain3DEditor_constant_OP_MAX:
 
 .. rst-class:: classref-enumeration-constant
 
-:ref:`Operation<enum_Terrain3DEditor_Operation>` **OP_MAX** = ``5``
+:ref:`Operation<enum_Terrain3DEditor_Operation>` **OP_MAX** = ``6``
 
 The number of elements in this enum.
 
