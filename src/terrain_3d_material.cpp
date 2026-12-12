@@ -902,7 +902,7 @@ void Terrain3DMaterial::set_world_background(const WorldBackground p_background)
 }
 
 void Terrain3DMaterial::set_texture_filtering(const TextureFiltering p_filtering) {
-	SET_IF_DIFF(_texture_filtering, p_filtering);
+	SET_IF_DIFF(_texture_filtering, CLAMP(p_filtering, LINEAR_ANISOTROPIC, NEAREST));
 	LOG(INFO, "Setting texture filtering: ", _texture_filtering);
 	_update_shader();
 }
