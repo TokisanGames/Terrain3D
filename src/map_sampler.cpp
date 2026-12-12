@@ -116,6 +116,29 @@ real_t MapSampler::get_modified_height(const Vector2i &p_vgrid) {
 	return height;
 }
 
+// Writes modified heights for every vertex in p_vgrid_rect to p_heights, which must hold
+// width * height values. See Terrain3DData::get_modified_heights().
+void MapSampler::get_modified_heights(const Rect2i &p_vgrid_rect, real_t *p_heights) {
+	const int region_size = _data->_region_size;
+	const int width = p_vgrid_rect.size.x;
+	const Vector2i begin = p_vgrid_rect.position;
+	const Vector2i loc_begin = V2I_DIVIDE_FLOOR(begin, region_size);
+	const Vector2i last = p_vgrid_rect.get_end() - Vector2i(1, 1);
+	const Vector2i loc_end = V2I_DIVIDE_FLOOR(last, region_size);
+	// Fill one region at a time, so every lookup uses the cached region
+	for (int loc_z = loc_begin.y; loc_z <= loc_end.y; loc_z++) {
+		for (int loc_x = loc_begin.x; loc_x <= loc_end.x; loc_x++) {
+			const Rect2i area = Rect2i(Vector2i(loc_x, loc_z) * region_size, V2I(region_size)).intersection(p_vgrid_rect);
+			for (int z = area.position.y; z < area.get_end().y; z++) {
+				real_t *row = p_heights + (z - begin.y) * width - begin.x;
+				for (int x = area.position.x; x < area.get_end().x; x++) {
+					row[x] = get_modified_height(Vector2i(x, z));
+				}
+			}
+		}
+	}
+}
+
 real_t MapSampler::get_surface_height(const Vector3 &p_global_position) {
 	Vector3 pos = p_global_position;
 	const real_t &step = _data->_vertex_spacing;

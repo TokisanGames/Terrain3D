@@ -26,6 +26,8 @@ Dictionary Terrain3DCollision::_get_shape_data(const Vector2i &p_position, const
 	}
 
 	int hshape_size = p_size + 1; // Calculate last vertex at end
+	const PackedRealArray heights_arr = data->get_modified_heights(Rect2i(p_position, V2I(hshape_size)));
+	const real_t *heights = heights_arr.ptr();
 	PackedRealArray map_data = PackedRealArray();
 	map_data.resize(hshape_size * hshape_size);
 	real_t *map_data_ptr = map_data.ptrw();
@@ -40,7 +42,7 @@ Dictionary Terrain3DCollision::_get_shape_data(const Vector2i &p_position, const
 			// int index = z * hshape_size + x;
 			// Array Index Rotated Y=-90 - must rotate shape Y=+90 (xform below)
 			int index = hshape_size - 1 - z + x * hshape_size;
-			real_t height = data->get_modified_height(p_position + Vector2i(x, z));
+			real_t height = heights[z * hshape_size + x];
 			map_data_ptr[index] = height;
 			if (!std::isnan(height)) {
 				min_height = MIN(min_height, height);
