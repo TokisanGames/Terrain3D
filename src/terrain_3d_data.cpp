@@ -359,6 +359,10 @@ Error Terrain3DData::add_region(const Ref<Terrain3DRegion> &p_region, const bool
 				-REGION_MAP_SIZE / 2, " to ", REGION_MAP_SIZE / 2 - 1);
 		return FAILED;
 	}
+	if (p_region->get_region_size() != _region_size) {
+		LOG(ERROR, "Region size ", p_region->get_region_size(), " doesn't match terrain region size ", _region_size);
+		return FAILED;
+	}
 	p_region->sanitize_maps();
 
 	// This block frees the compressed color map in editor, and optionally frees one map in game
@@ -826,9 +830,9 @@ bool Terrain3DData::is_in_slope(const Vector3 &p_global_position, const Vector2 
 Vector3 Terrain3DData::get_texture_id(const Vector3 &p_global_position) const {
 	Vector2i vgrid = world_to_vgrid(p_global_position);
 
-	// Region + hole check. See get_modified_height() above for why this is float, not real_t.
-	float control = get_pixel_descaled(TYPE_CONTROL, vgrid).r;
-	if (std::isnan(control) || is_hole(control)) {
+	// Region + hole check
+	const uint32_t control = get_control(p_global_position);
+	if (control == UINT32_MAX || is_hole(control)) {
 		return V3_NAN;
 	}
 
