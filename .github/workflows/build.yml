@@ -37,9 +37,14 @@ jobs:
     name: 🌐 Web 
     uses: ./.github/workflows/web.yml
 
+  tests:
+    name: 🧪 Tests
+    needs: [ linux ]
+    uses: ./.github/workflows/tests.yml
+
   merge:
     runs-on: ubuntu-24.04
-    needs: [ windows, linux, android, macos, ios, web ]
+    needs: [ windows, linux, android, macos, ios, web, tests ]
     steps:
       - name: Merge Artifacts
         uses: actions/upload-artifact/merge@v7

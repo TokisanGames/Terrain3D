@@ -81,7 +81,7 @@
     <ClInclude Include="src\target_node_3d.h">
       <Filter>5. Headers</Filter>
     </ClInclude>
-    <ClInclude Include="src\unit_testing.h">
+    <ClInclude Include="tests\tests.h">
       <Filter>5. Headers</Filter>
     </ClInclude>
     <ClInclude Include=".github\actions\build-artifact\action.yml">
@@ -134,7 +134,31 @@
     <ClCompile Include="src\terrain_3d_collision.cpp">
       <Filter>6. C++</Filter>
     </ClCompile>
-    <ClCompile Include="src\unit_testing.cpp">
+    <ClCompile Include="tests\test_assets.cpp">
+      <Filter>6. C++</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\test_collision.cpp">
+      <Filter>6. C++</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\test_data.cpp">
+      <Filter>6. C++</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\test_differs.cpp">
+      <Filter>6. C++</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\test_height.cpp">
+      <Filter>6. C++</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\test_properties.cpp">
+      <Filter>6. C++</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\test_region.cpp">
+      <Filter>6. C++</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\test_util.cpp">
+      <Filter>6. C++</Filter>
+    </ClCompile>
+    <ClCompile Include="tests\tests.cpp">
       <Filter>6. C++</Filter>
     </ClCompile>
   </ItemGroup>

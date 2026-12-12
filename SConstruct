@@ -12,6 +12,12 @@ env = SConscript("godot-cpp/SConstruct")
 env.Append(CPPPATH=["src/"])
 sources = Glob("src/*.cpp")
 
+# Add the test suite to debug builds. See tests/tests.h
+if env["target"] != "template_release":
+    env.Append(CPPPATH=["tests/"])
+    env.Append(CPPDEFINES=["TERRAIN3D_TESTS"])
+    sources += Glob("tests/*.cpp")
+
 # Find gdextension path even if the directory or extension is renamed (e.g. project/addons/example/example.gdextension).
 (extension_path,) = glob("project/addons/terrain_3d/*.gdextension")
 

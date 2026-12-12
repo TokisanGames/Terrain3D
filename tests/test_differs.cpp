@@ -1,16 +1,17 @@
 // Copyright © 2023-2026 Cory Petkovsek, Roope Palmroos, and Contributors.
 
-#include "unit_testing.h"
 #include "terrain_3d_util.h"
+#include "tests.h"
 
-void test_differs() {
-	UtilityFunctions::print("=== Testing differs function ===");
-
-	// Helper to log differs result with expected and PASS/FAIL
+void test_differs(Terrain3D *p_terrain) {
+	// Helper to check differs result against expected, and print failures
 	auto log_differs = [](const auto &a, const auto &b, const String &desc, bool expected) {
 		bool d = differs(a, b);
-		String result = (d == expected) ? "PASSED" : "FAILED";
-		UtilityFunctions::print(desc, ": differs(", a, ", ", b, ") = ", d, " - ", result);
+		Terrain3DTests::checks++;
+		if (d != expected) {
+			Terrain3DTests::failures++;
+			UtilityFunctions::print("FAILED: ", desc, ": differs(", a, ", ", b, ") = ", d);
+		}
 	};
 
 	// 1. Scalars: int, float (should use ==, differs if values differ)
@@ -116,6 +117,11 @@ void test_differs() {
 		log_differs(dict1, dict2, "Dictionary shared", false);
 		log_differs(dict1, dict3, "Dictionary same content diff ptr", true); // Diff self
 		log_differs(dict1, empty_dict, "Dictionary size diff", true); // Size mismatch
+
+		// Shared containers modified in place still compare equal. Setters using SET_IF_DIFF won't see
+		// the change, so callers must assign a new container. See godot-cpp#1149 notes in the instancer.
+		dict2["key"] = 43;
+		log_differs(dict1, dict2, "Dictionary shared, modified in place", false);
 	}
 
 	// 8. Variant types: Wrap above (falls to ==)
@@ -164,6 +170,4 @@ void test_differs() {
 		Variant v_dict2 = dict_var2;
 		log_differs(v_dict1, v_dict2, "Variant Dictionary shared", false);
 	}
-
-	UtilityFunctions::print("=== End differs tests ===");
 }
