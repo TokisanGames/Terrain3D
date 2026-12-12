@@ -356,6 +356,10 @@ func _set_up_navigation() -> void:
 	var nav_region := NavigationRegion3D.new()
 	nav_region.name = &"NavigationRegion3D"
 	nav_region.navigation_mesh = NavigationMesh.new()
+	# Godot's 0.25m defaults make terrain source geometry too big to bake. Climb must be a multiple
+	# of cell height.
+	nav_region.navigation_mesh.cell_size = 0.5
+	nav_region.navigation_mesh.cell_height = 0.25
 	
 	var undo_redo: EditorUndoRedoManager = plugin.get_undo_redo()
 	
