@@ -867,12 +867,8 @@ Vector3 Terrain3DData::get_texture_id(const Vector3 &p_global_position) const {
 Vector3 Terrain3DData::get_mesh_vertex(const int32_t p_lod, const HeightFilter p_filter, const Vector3 &p_global_position) const {
 	LOG(INFO, "Calculating vertex location");
 	Vector2i vgrid = world_to_vgrid(p_global_position);
-	real_t height = get_mesh_vertex_height(p_lod, p_filter, vgrid);
+	real_t height = MapSampler(this).get_mesh_vertex_height(p_lod, p_filter, vgrid);
 	return Vector3(p_global_position.x, height, p_global_position.z);
-}
-
-real_t Terrain3DData::get_mesh_vertex_height(const int32_t p_lod, const HeightFilter p_filter, const Vector2i &p_vgrid) const {
-	return MapSampler(this).get_mesh_vertex_height(p_lod, p_filter, p_vgrid);
 }
 
 void Terrain3DData::add_edited_area(const AABB &p_area) {

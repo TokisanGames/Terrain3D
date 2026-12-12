@@ -3,6 +3,7 @@
 #include "terrain_3d.h"
 #include "godot_compat.h"
 #include "logger.h"
+#include "map_sampler.h"
 #include "terrain_3d_util.h"
 
 // Initialize static member variable
@@ -361,6 +362,7 @@ void Terrain3D::_generate_triangles(PackedVector3Array &p_vertices, PackedVector
 		const Terrain3DData::HeightFilter p_filter, const bool p_require_nav, const AABB &p_global_aabb) const {
 	ERR_FAIL_COND(_data == nullptr);
 	int32_t step = 1 << CLAMP(p_lod, 0, 8);
+	MapSampler sampler(_data);
 
 	// Bake whole mesh, e.g. bake_mesh and painted navigation
 	if (!p_global_aabb.has_volume()) {
@@ -371,7 +373,7 @@ void Terrain3D::_generate_triangles(PackedVector3Array &p_vertices, PackedVector
 			Vector2i region_pos = region_loc * region_size;
 			for (int32_t z = region_pos.y; z < region_pos.y + region_size; z += step) {
 				for (int32_t x = region_pos.x; x < region_pos.x + region_size; x += step) {
-					_generate_triangle_pair(p_vertices, p_uvs, p_lod, p_filter, p_require_nav, x, z);
+					_generate_triangle_pair(sampler, p_vertices, p_uvs, p_lod, p_filter, p_require_nav, x, z);
 				}
 			}
 		}
@@ -385,13 +387,13 @@ void Terrain3D::_generate_triangles(PackedVector3Array &p_vertices, PackedVector
 
 		for (int32_t z = start_z; z < end_z; ++z) {
 			for (int32_t x = start_x; x < end_x; ++x) {
-				const real_t height = _data->get_modified_height(Vector2i(x, z));
+				const real_t height = sampler.get_modified_height(Vector2i(x, z));
 				if (std::isnan(height)) {
 					continue;
 				}
 
 				if (height >= p_global_aabb.position.y && height <= p_global_aabb.get_end().y) {
-					_generate_triangle_pair(p_vertices, p_uvs, p_lod, p_filter, p_require_nav, x, z);
+					_generate_triangle_pair(sampler, p_vertices, p_uvs, p_lod, p_filter, p_require_nav, x, z);
 				}
 			}
 		}
@@ -406,21 +408,21 @@ void Terrain3D::_generate_triangles(PackedVector3Array &p_vertices, PackedVector
 // p_vertices is assumed to exist and the destination for data
 // p_uvs might not exist, so a pointer is fine
 // p_require_nav is false for the runtime baker, which ignores navigation
-void Terrain3D::_generate_triangle_pair(PackedVector3Array &p_vertices, PackedVector2Array *p_uvs,
-		const int32_t p_lod, const Terrain3DData::HeightFilter p_filter, const bool p_require_nav,
+void Terrain3D::_generate_triangle_pair(MapSampler &p_sampler, PackedVector3Array &p_vertices,
+		PackedVector2Array *p_uvs, const int32_t p_lod, const Terrain3DData::HeightFilter p_filter, const bool p_require_nav,
 		const int32_t x, const int32_t z) const {
 	const int32_t step = 1 << CLAMP(p_lod, 0, 8);
 	const Vector2i v1g(x, z);
 	const Vector2i v2g(x + step, z);
 	const Vector2i v3g(x, z + step);
 	const Vector2i v4g(x + step, z + step);
-	real_t h1 = _data->get_mesh_vertex_height(p_lod, p_filter, v1g);
+	real_t h1 = p_sampler.get_mesh_vertex_height(p_lod, p_filter, v1g);
 	if (std::isnan(h1)) {
 		return;
 	}
-	real_t h2 = _data->get_mesh_vertex_height(p_lod, p_filter, v2g);
-	real_t h3 = _data->get_mesh_vertex_height(p_lod, p_filter, v3g);
-	real_t h4 = _data->get_mesh_vertex_height(p_lod, p_filter, v4g);
+	real_t h2 = p_sampler.get_mesh_vertex_height(p_lod, p_filter, v2g);
+	real_t h3 = p_sampler.get_mesh_vertex_height(p_lod, p_filter, v3g);
+	real_t h4 = p_sampler.get_mesh_vertex_height(p_lod, p_filter, v4g);
 	bool nan2 = std::isnan(h2);
 	bool nan3 = std::isnan(h3);
 	bool nan4 = std::isnan(h4);
@@ -444,28 +446,24 @@ void Terrain3D::_generate_triangle_pair(PackedVector3Array &p_vertices, PackedVe
 		}
 	}
 
-	// Get control pixels. Always float: control map is packed as a float32
-	// Color component regardless of engine precision.
-	float val = _data->get_pixel_descaled(TYPE_CONTROL, v1g).r;
-	uint32_t ctrl1 = (std::isnan(val)) ? UINT32_MAX : as_uint(val);
-	val = _data->get_pixel_descaled(TYPE_CONTROL, v2g).r;
-	uint32_t ctrl2 = (std::isnan(val)) ? UINT32_MAX : as_uint(val);
-	val = _data->get_pixel_descaled(TYPE_CONTROL, v3g).r;
-	uint32_t ctrl3 = (std::isnan(val)) ? UINT32_MAX : as_uint(val);
-	val = _data->get_pixel_descaled(TYPE_CONTROL, v4g).r;
-	uint32_t ctrl4 = (std::isnan(val)) ? UINT32_MAX : as_uint(val);
+	// Get control pixels, where there's a region
+	uint32_t ctrl1, ctrl2, ctrl3, ctrl4;
+	const bool valid1 = p_sampler.get_control(v1g, ctrl1);
+	const bool valid2 = p_sampler.get_control(v2g, ctrl2);
+	const bool valid3 = p_sampler.get_control(v3g, ctrl3);
+	const bool valid4 = p_sampler.get_control(v4g, ctrl4);
 
 	// Holes are only where the control map is valid and the bit is set
-	bool hole1 = ctrl1 != UINT32_MAX && is_hole(ctrl1);
-	bool hole2 = ctrl2 != UINT32_MAX && is_hole(ctrl2);
-	bool hole3 = ctrl3 != UINT32_MAX && is_hole(ctrl3);
-	bool hole4 = ctrl4 != UINT32_MAX && is_hole(ctrl4);
+	bool hole1 = valid1 && is_hole(ctrl1);
+	bool hole2 = valid2 && is_hole(ctrl2);
+	bool hole3 = valid3 && is_hole(ctrl3);
+	bool hole4 = valid4 && is_hole(ctrl4);
 
 	// Navigation is where the control map is valid and the bit is set, or it's the region edge and nav1 is set
-	bool nav1 = (ctrl1 != UINT32_MAX && is_nav(ctrl1));
-	bool nav2 = (ctrl2 != UINT32_MAX && is_nav(ctrl2)) || (nan2 && nav1);
-	bool nav3 = (ctrl3 != UINT32_MAX && is_nav(ctrl3)) || (nan3 && nav1);
-	bool nav4 = (ctrl4 != UINT32_MAX && is_nav(ctrl4)) || (nan4 && nav1);
+	bool nav1 = (valid1 && is_nav(ctrl1));
+	bool nav2 = (valid2 && is_nav(ctrl2)) || (nan2 && nav1);
+	bool nav3 = (valid3 && is_nav(ctrl3)) || (nan3 && nav1);
+	bool nav4 = (valid4 && is_nav(ctrl4)) || (nan4 && nav1);
 
 	const real_t vs = _vertex_spacing;
 	Vector3 v1(v1g.x * vs, h1, v1g.y * vs);
@@ -957,9 +955,10 @@ Vector3 Terrain3D::get_intersection(const Vector3 &p_src_pos, const Vector3 &p_d
 	}
 
 	Vector3 direction = p_direction.normalized();
+	MapSampler sampler(_data);
 	// If looking straight down in a region, use get_height
 	if (direction.y < -.99999f) {
-		real_t height = _data->get_surface_height(p_src_pos);
+		real_t height = sampler.get_surface_height(p_src_pos);
 		if (std ::isfinite(height)) {
 			return Vector3(p_src_pos.x, height, p_src_pos.z);
 		}
@@ -968,14 +967,14 @@ Vector3 Terrain3D::get_intersection(const Vector3 &p_src_pos, const Vector3 &p_d
 	// Raymarching mode
 	if (!p_gpu_mode) {
 		// Must start above terrain if in a region
-		real_t height = _data->get_surface_height(p_src_pos);
+		real_t height = sampler.get_surface_height(p_src_pos);
 		if (height > p_src_pos.y) { // False if Nan
 			return V3_MAX;
 		}
 		// Raymarch down the ray in small increments until we find the terrain height
 		Vector3 point = p_src_pos;
 		for (int i = 0; i < 4000; i++) {
-			height = _data->get_surface_height(point);
+			height = sampler.get_surface_height(point);
 			if (point.y - height <= 0.f) { // Nan comparison is false, which continues loop
 				return point;
 			}
