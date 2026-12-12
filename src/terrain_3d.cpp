@@ -780,6 +780,10 @@ void Terrain3D::set_mesh_size(const int p_size) {
 }
 
 void Terrain3D::set_vertex_spacing(const real_t p_spacing) {
+	if (!std::isfinite(p_spacing)) {
+		LOG(ERROR, "Invalid vertex spacing: ", p_spacing);
+		return;
+	}
 	SET_IF_DIFF(_vertex_spacing, CLAMP(p_spacing, 0.25f, 100.0f));
 	LOG(INFO, "Setting vertex spacing: ", _vertex_spacing);
 	if (_collision && _data && _instancer && _material.is_valid()) {
