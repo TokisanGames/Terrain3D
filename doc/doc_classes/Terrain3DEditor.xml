@@ -136,7 +136,10 @@
 		<constant name="GRADIENT" value="4" enum="Operation">
 			Gradient operations.
 		</constant>
-		<constant name="OP_MAX" value="5" enum="Operation">
+		<constant name="ERODE" value="5" enum="Operation">
+			Erosion operations. Wears peaks and ridges down toward the lowest height nearby.
+		</constant>
+		<constant name="OP_MAX" value="6" enum="Operation">
 			The number of elements in this enum.
 		</constant>
 		<constant name="SCULPT" value="1" enum="Tool">
