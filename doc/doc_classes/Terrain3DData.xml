@@ -302,7 +302,7 @@
 		<method name="get_regions_all" qualifiers="const">
 			<return type="Dictionary" />
 			<description>
-				Returns all regions in a dictionary indexed by region location. Some regions may be marked for deletion.
+				Returns a copy of the dictionary of all regions, indexed by region location. Some regions may be marked for deletion. Modifying the dictionary does not change the terrain. Use [method add_region] and [method remove_region] instead.
 			</description>
 		</method>
 		<method name="get_roughness" qualifiers="const">

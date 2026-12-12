@@ -3,6 +3,7 @@
 #include "terrain_3d_data.h"
 #include "godot_compat.h"
 #include "logger.h"
+#include "map_sampler.h"
 
 ///////////////////////////
 // Private Functions
@@ -14,11 +15,36 @@ void Terrain3DData::_clear() {
 	_region_map.clear();
 	_region_map.resize(REGION_MAP_SIZE * REGION_MAP_SIZE);
 	_regions.clear();
+	// Set every entry in the region pointer table to null. Only the table changes; _regions.clear()
+	// above released the regions themselves.
+	for (int i = 0; i < REGION_MAP_SIZE * REGION_MAP_SIZE; i++) {
+		_region_ptrs[i] = nullptr;
+	}
 	_region_locations.clear();
 	_master_height_range = V2_ZERO;
 	_generated_height_maps.clear();
 	_generated_control_maps.clear();
 	_generated_color_maps.clear();
+}
+
+// Stores a region in _regions and the pointer table. Locations must be within the region map.
+void Terrain3DData::_set_region(const Vector2i &p_region_loc, const Ref<Terrain3DRegion> &p_region) {
+	const int map_index = get_region_map_index(p_region_loc);
+	if (map_index < 0 || p_region.is_null()) {
+		LOG(ERROR, "Cannot store region ", p_region, " at ", p_region_loc);
+		return;
+	}
+	_regions[p_region_loc] = p_region;
+	_region_ptrs[map_index] = p_region.ptr();
+}
+
+// Removes a region from _regions and the pointer table. The region is freed if not referenced elsewhere.
+void Terrain3DData::_erase_region(const Vector2i &p_region_loc) {
+	const int map_index = get_region_map_index(p_region_loc);
+	if (map_index >= 0) {
+		_region_ptrs[map_index] = nullptr;
+	}
+	_regions.erase(p_region_loc);
 }
 
 // Structured to work with do_for_regions. Should be renamed when copy_paste is expanded
@@ -119,6 +145,58 @@ TypedArray<Terrain3DRegion> Terrain3DData::get_regions_active(const bool p_copy,
 // Calls the callback function for every region within the given (descaled) area
 // The callable receives: source Terrain3DRegion, source Rect2i, dest Rect2i, (bindings)
 // Used with change_region_size, dest Terrain3DRegion is bound as the 4th parameter
+// Returns the world background blend weight at p_uv2 (vgrid / region_size). Must match the shader.
+real_t Terrain3DData::_get_region_blend(const Vector2 &p_uv2, const real_t p_region_blend) const {
+	auto check_region = [&](const Vector2 &uv2) -> real_t {
+		int idx = get_region_map_index(Vector2i(Math::floor(uv2.x), Math::floor(uv2.y)));
+		return (idx >= 0 && _region_map[idx] > 0) ? 1.f : 0.f;
+	};
+
+	// Floating point bias (must match shader)
+	Vector2 uv2 = p_uv2 - Vector2(0.5011f, 0.5011f);
+
+	real_t a = check_region(uv2 + Vector2(0.0f, 1.0f));
+	real_t b = check_region(uv2 + Vector2(1.0f, 1.0f));
+	real_t c = check_region(uv2 + Vector2(1.0f, 0.0f));
+	real_t d = check_region(uv2 + Vector2(0.0f, 0.0f));
+
+	// Surrounded by regions, so the blend below is exactly 0. Skip the math.
+	if (a + b + c + d == 4.f) {
+		return 0.f;
+	}
+
+	real_t blend_factor = 2.0f + 126.0f * (1.0f - p_region_blend);
+	Vector2 f = Vector2(uv2.x - Math::floor(uv2.x), uv2.y - Math::floor(uv2.y));
+	f.x = CLAMP(f.x, real_t(1e-8f), real_t(1.0f - 1e-8f));
+	f.y = CLAMP(f.y, real_t(1e-8f), real_t(1.0f - 1e-8f));
+	Vector2 w = Vector2(1.f / (1.f + Math::exp(blend_factor * Math::log((1.f - f.x) / f.x))),
+			1.f / (1.f + Math::exp(blend_factor * Math::log((1.f - f.y) / f.y))));
+	real_t blend = Math::lerp(Math::lerp(d, c, w.x), Math::lerp(a, b, w.x), w.y);
+
+	return (1.f - blend) * 2.f;
+}
+
+// Returns true if the region pointer table matches _regions. For tests and debugging.
+bool Terrain3DData::validate_region_ptrs() const {
+	int count = 0;
+	for (const Terrain3DRegion *region : _region_ptrs) {
+		count += (region != nullptr) ? 1 : 0;
+	}
+	if (count != _regions.size()) {
+		LOG(ERROR, "Region pointer table has ", count, " regions, _regions has ", _regions.size());
+		return false;
+	}
+	Array locations = _regions.keys();
+	for (const Vector2i &region_loc : locations) {
+		const int map_index = get_region_map_index(region_loc);
+		if (map_index < 0 || _region_ptrs[map_index] != cast_to<Terrain3DRegion>(_regions[region_loc])) {
+			LOG(ERROR, "Region pointer table doesn't match _regions at ", region_loc);
+			return false;
+		}
+	}
+	return true;
+}
+
 void Terrain3DData::do_for_regions(const Rect2i &p_area, const Callable &p_callback) {
 	Rect2i location_bounds(V2I_DIVIDE_FLOOR(p_area.position, _region_size), V2I_DIVIDE_CEIL(p_area.size, _region_size));
 	LOG(DEBUG, "Processing global area: ", p_area, " -> ", location_bounds);
@@ -312,7 +390,7 @@ Error Terrain3DData::add_region(const Ref<Terrain3DRegion> &p_region, const bool
 	} else {
 		LOG(INFO, "Overwriting ", (_regions.has(region_loc)) ? "deleted" : "existing", " region at ", region_loc);
 	}
-	_regions[region_loc] = p_region;
+	_set_region(region_loc, p_region);
 	_region_map_dirty = true;
 	LOG(DEBUG, "Storing region ", region_loc, " version ", vformat("%.3f", p_region->get_version()), " id: ", _region_locations.size());
 	if (p_update) {
@@ -381,7 +459,7 @@ void Terrain3DData::save_region(const Vector2i &p_region_loc, const String &p_di
 	// If region marked for deletion, remove from disk and from _regions, but don't free in case stored in undo
 	if (region->is_deleted()) {
 		LOG(DEBUG, "Removing ", p_region_loc, " from _regions");
-		_regions.erase(p_region_loc);
+		_erase_region(p_region_loc);
 		LOG(DEBUG, "File to be deleted: ", path);
 		if (!FileAccess::file_exists(path)) {
 			LOG(INFO, "File to delete ", path, " doesn't exist. (Maybe from add, undo, save)");
@@ -551,6 +629,9 @@ void Terrain3DData::update_maps(const MapType p_map_type, const bool p_all_regio
 	// Rebuild region map if dirty
 	if (_region_map_dirty) {
 		LOG(EXTREME, "Regenerating ", REGION_MAP_VSIZE, " region map array from active regions");
+#ifdef DEV_ENABLED
+		validate_region_ptrs();
+#endif
 		_region_map.clear();
 		_region_map.resize(REGION_MAP_SIZE * REGION_MAP_SIZE);
 		int32_t *region_map_ptr = _region_map.ptrw();
@@ -696,74 +777,6 @@ void Terrain3DData::set_pixel(const MapType p_map_type, const Vector3 &p_global_
 }
 
 // Expects descaled, snapped/floored, global position - vertex grid
-Color Terrain3DData::get_pixel_descaled(const MapType p_map_type, const Vector2i &p_vgrid) const {
-	if (p_map_type < 0 || p_map_type >= TYPE_MAX) {
-		LOG(ERROR, "Specified map type out of range");
-		return COLOR_NAN;
-	}
-	Vector2i region_loc = V2I_DIVIDE_FLOOR(p_vgrid, _region_size);
-	const Terrain3DRegion *region = get_region_ptr(region_loc);
-	if (!region || region->is_deleted()) {
-		return COLOR_NAN;
-	}
-	Image *map = region->get_map_ptr(p_map_type);
-	if (map) {
-		return map->get_pixelv(vgrid_to_pixelv(p_vgrid));
-	} else {
-		return COLOR_NAN;
-	}
-}
-
-real_t Terrain3DData::get_surface_height(const Vector3 &p_global_position) const {
-	Vector3 pos = p_global_position;
-	const real_t &step = _vertex_spacing;
-	pos.y = 0.f;
-	// Compare position to nearest vertex, and if close don't interpolate
-	Vector3 pos_round = pos.snapped(Vector3(step, 0.f, step));
-	if ((pos - pos_round).length_squared() < 0.0001f) {
-		return get_modified_height(world_to_vgrid(pos_round));
-	} else {
-		// Otherwise, bilinearly interpolate 4 surrounding vertices
-		Vector2i v00 = world_to_vgrid(pos);
-		real_t ht00 = get_modified_height(v00);
-		Vector2i v01 = v00 + Vector2i(0, 1);
-		real_t ht01 = get_modified_height(v01);
-		Vector2i v10 = v00 + Vector2i(1, 0);
-		real_t ht10 = get_modified_height(v10);
-		Vector2i v11 = v00 + Vector2i(1, 1);
-		real_t ht11 = get_modified_height(v11);
-		return bilerp(ht00, ht01, ht10, ht11, Vector2(v00), Vector2(v11), v3v2(pos / step));
-	}
-}
-
-// Expects descaled, snapped/floored global position - vertex grid
-// Returns height modified by world background region blend, ground level
-real_t Terrain3DData::get_modified_height(const Vector2i &p_vgrid) const {
-	// Control map is always packed as a float32 Color component, regardless
-	// of engine precision, so this must stay float, not real_t.
-	float control = get_pixel_descaled(TYPE_CONTROL, p_vgrid).r;
-	if (is_hole(control)) {
-		return NAN;
-	}
-	real_t height = get_pixel_descaled(TYPE_HEIGHT, p_vgrid).r;
-	const Ref<Terrain3DMaterial> material = _terrain->get_material();
-	if (material.is_valid()) {
-		const Terrain3DMaterial::WorldBackground bg_mode = material->get_world_background();
-		if (bg_mode == Terrain3DMaterial::WorldBackground::FLAT || bg_mode == Terrain3DMaterial::WorldBackground::NOISE) {
-			Variant var_gl = material->get("ground_level");
-			Variant var_rb = material->get("region_blend");
-			if (var_gl.get_type() == Variant::NIL || var_rb.get_type() == Variant::NIL) {
-				return height;
-			}
-			const real_t ground_level = var_gl;
-			const real_t region_texel_size = 1.f / real_t(_region_size);
-			Vector2 uv2 = Vector2(p_vgrid) * region_texel_size;
-			height = Math::lerp(height, ground_level, smoothstep(0.f, 1.f, get_region_blend(uv2)));
-		}
-	}
-	return height;
-}
-
 real_t Terrain3DData::get_region_blend(const Vector2 &p_uv2) const {
 	const Ref<Terrain3DMaterial> material = _terrain->get_material();
 	if (!material.is_valid()) {
@@ -773,52 +786,7 @@ real_t Terrain3DData::get_region_blend(const Vector2 &p_uv2) const {
 	if (var_rb.get_type() == Variant::NIL) {
 		return 0.f;
 	}
-	const real_t region_blend = var_rb;
-
-	auto check_region = [&](const Vector2 &uv2) -> real_t {
-		int idx = get_region_map_index(Vector2i(Math::floor(uv2.x), Math::floor(uv2.y)));
-		return (idx >= 0 && _region_map[idx] > 0) ? 1.f : 0.f;
-	};
-
-	// Floating point bias (must match shader)
-	Vector2 uv2 = p_uv2 - Vector2(0.5011f, 0.5011f);
-
-	real_t a = check_region(uv2 + Vector2(0.0f, 1.0f));
-	real_t b = check_region(uv2 + Vector2(1.0f, 1.0f));
-	real_t c = check_region(uv2 + Vector2(1.0f, 0.0f));
-	real_t d = check_region(uv2 + Vector2(0.0f, 0.0f));
-
-	real_t blend_factor = 2.0f + 126.0f * (1.0f - region_blend);
-	Vector2 f = Vector2(uv2.x - Math::floor(uv2.x), uv2.y - Math::floor(uv2.y));
-	f.x = CLAMP(f.x, real_t(1e-8f), real_t(1.0f - 1e-8f));
-	f.y = CLAMP(f.y, real_t(1e-8f), real_t(1.0f - 1e-8f));
-	Vector2 w = Vector2(1.f / (1.f + Math::exp(blend_factor * Math::log((1.f - f.x) / f.x))),
-			1.f / (1.f + Math::exp(blend_factor * Math::log((1.f - f.y) / f.y))));
-	real_t blend = Math::lerp(Math::lerp(d, c, w.x), Math::lerp(a, b, w.x), w.y);
-
-	return (1.f - blend) * 2.f;
-}
-
-Vector3 Terrain3DData::get_normal(const Vector3 &p_global_position) const {
-	if (get_region_idp(p_global_position) < 0 || is_hole(get_control(p_global_position))) {
-		return V3_NAN;
-	}
-	const real_t step = _vertex_spacing;
-	real_t h = get_surface_height(p_global_position);
-	if (!std::isfinite(h)) {
-		return V3_NAN;
-	}
-	real_t hx = get_surface_height(p_global_position + Vector3(step, 0.f, 0.f));
-	if (!std::isfinite(hx)) {
-		return V3_NAN;
-	}
-	real_t hz = get_surface_height(p_global_position + Vector3(0.f, 0.f, step));
-	if (!std::isfinite(hz)) {
-		return V3_NAN;
-	}
-	Vector3 normal(h - hx, step, h - hz);
-	normal.normalize();
-	return normal;
+	return _get_region_blend(p_uv2, var_rb);
 }
 
 bool Terrain3DData::is_in_slope(const Vector3 &p_global_position, const Vector2 &p_slope_range, const Vector3 &p_normal) const {
@@ -870,8 +838,9 @@ Vector3 Terrain3DData::get_texture_id(const Vector3 &p_global_position) const {
 		if (mat.is_valid() && mat->get_auto_shader_enabled() && is_auto(control)) {
 			real_t auto_slope = real_t(mat->get_shader_param("auto_slope"));
 			real_t auto_height_reduction = real_t(mat->get_shader_param("auto_height_reduction"));
-			real_t height = get_modified_height(vgrid);
-			Vector3 normal = get_normal(p_global_position);
+			MapSampler sampler(this);
+			real_t height = sampler.get_modified_height(vgrid);
+			Vector3 normal = sampler.get_normal(p_global_position);
 			uint32_t base_id = mat->get_shader_param("auto_base_texture");
 			uint32_t overlay_id = mat->get_shader_param("auto_overlay_texture");
 			real_t blend = CLAMP((auto_slope * 2.f * (normal.y - 1.f) + 1.f) - auto_height_reduction * .01f * height, 0.f, 1.f);
@@ -898,39 +867,8 @@ Vector3 Terrain3DData::get_texture_id(const Vector3 &p_global_position) const {
 Vector3 Terrain3DData::get_mesh_vertex(const int32_t p_lod, const HeightFilter p_filter, const Vector3 &p_global_position) const {
 	LOG(INFO, "Calculating vertex location");
 	Vector2i vgrid = world_to_vgrid(p_global_position);
-	real_t height = get_mesh_vertex_height(p_lod, p_filter, vgrid);
+	real_t height = MapSampler(this).get_mesh_vertex_height(p_lod, p_filter, vgrid);
 	return Vector3(p_global_position.x, height, p_global_position.z);
-}
-
-real_t Terrain3DData::get_mesh_vertex_height(const int32_t p_lod, const HeightFilter p_filter, const Vector2i &p_vgrid) const {
-	const int32_t lod_step = 1 << CLAMP(p_lod, 0, 8);
-	real_t height = 0.f;
-	switch (p_filter) {
-		case HEIGHT_FILTER_NEAREST: {
-			height = get_modified_height(p_vgrid);
-		} break;
-
-		case HEIGHT_FILTER_MINIMUM: {
-			height = get_modified_height(p_vgrid);
-			if (std::isnan(height)) {
-				break;
-			}
-			const int half = lod_step / 2;
-			for (int32_t dx = -half; dx < half; ++dx) {
-				for (int32_t dz = -half; dz < half; ++dz) {
-					real_t h = get_modified_height(p_vgrid + Vector2i(dx, dz));
-					if (std::isnan(h)) {
-						height = NAN;
-						return height;
-					}
-					if (h < height) {
-						height = h;
-					}
-				}
-			}
-		} break;
-	}
-	return height;
 }
 
 void Terrain3DData::add_edited_area(const AABB &p_area) {

@@ -939,7 +939,7 @@ Returns an array of active regions not marked for deletion. Each region knows it
 
 ``Dictionary`` **get_regions_all**\ (\ ) |const| :ref:`🔗<class_Terrain3DData_method_get_regions_all>`
 
-Returns all regions in a dictionary indexed by region location. Some regions may be marked for deletion.
+Returns a copy of the dictionary of all regions, indexed by region location. Some regions may be marked for deletion. Modifying the dictionary does not change the terrain. Use :ref:`add_region()<class_Terrain3DData_method_add_region>` and :ref:`remove_region()<class_Terrain3DData_method_remove_region>` instead.
 
 .. rst-class:: classref-item-separator
 

@@ -676,8 +676,7 @@ void Terrain3DEditor::_apply_undo(const Dictionary &p_data) {
 				continue;
 			}
 			region->sanitize_maps(); // Live data may not have some maps so must be sanitized
-			Dictionary regions = data->get_regions_all();
-			regions[region->get_location()] = region;
+			data->_set_region(region->get_location(), region);
 			region->set_modified(true); // Tell update_maps() this region has layers that can be individually updated
 			region->set_edited(true); // Flag so update_maps() will include it
 			region->set_deleted(false); // Ensure region not marked for deletion
@@ -805,22 +804,15 @@ Color Terrain3DEditor::_average(const Vector3 &p_global_position, const Color &p
 	Vector3 down_position = p_global_position - Vector3(0.f, 0.f, vertex_spacing);
 	Vector3 up_position = p_global_position + Vector3(0.f, 0.f, vertex_spacing);
 
-	Color left = data->get_pixel(TYPE_COLOR, left_position).srgb_to_linear();
-	if (std::isnan(left.r)) {
-		left = COLOR_WHITE;
-	}
-	Color right = data->get_pixel(TYPE_COLOR, right_position).srgb_to_linear();
-	if (std::isnan(right.r)) {
-		right = COLOR_WHITE;
-	}
-	Color up = data->get_pixel(TYPE_COLOR, up_position).srgb_to_linear();
-	if (std::isnan(up.r)) {
-		up = COLOR_WHITE;
-	}
-	Color down = data->get_pixel(TYPE_COLOR, down_position).srgb_to_linear();
-	if (std::isnan(down.r)) {
-		down = COLOR_WHITE;
-	}
+	MapSampler sampler(data);
+	auto get_linear = [&](const Vector3 &p_position) -> Color {
+		const Color color = sampler.get_color(data->world_to_vgrid(p_position));
+		return std::isnan(color.r) ? COLOR_WHITE : color.srgb_to_linear();
+	};
+	const Color left = get_linear(left_position);
+	const Color right = get_linear(right_position);
+	const Color up = get_linear(up_position);
+	const Color down = get_linear(down_position);
 	Color base = p_base.srgb_to_linear();
 	return Color(
 			(base.r + left.r + right.r + up.r + down.r) * 0.2f,
