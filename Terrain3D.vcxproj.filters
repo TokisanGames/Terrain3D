@@ -48,6 +48,9 @@
     <ClInclude Include="src\generated_texture.h">
       <Filter>5. Headers</Filter>
     </ClInclude>
+    <ClInclude Include="src\map_sampler.h">
+      <Filter>5. Headers</Filter>
+    </ClInclude>
     <ClInclude Include="src\logger.h">
       <Filter>5. Headers</Filter>
     </ClInclude>
@@ -108,6 +111,9 @@
       <Filter>6. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\generated_texture.cpp">
+      <Filter>6. C++</Filter>
+    </ClCompile>
+    <ClCompile Include="src\map_sampler.cpp">
       <Filter>6. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\terrain_3d_util.cpp">

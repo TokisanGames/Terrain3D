@@ -9,12 +9,14 @@
 
 class Terrain3D;
 class Terrain3DEditor;
+class MapSampler;
 
 class Terrain3DData : public Object {
 	GDCLASS(Terrain3DData, Object);
 	CLASS_NAME();
 	friend Terrain3D;
 	friend Terrain3DEditor; // Only so undo can restore a region with _set_region()
+	friend MapSampler;
 
 public: // Constants
 	static inline const real_t CURRENT_DATA_VERSION = 1.10f; // Current Data format version
@@ -90,6 +92,7 @@ private:
 	void _clear();
 	void _set_region(const Vector2i &p_region_loc, const Ref<Terrain3DRegion> &p_region);
 	void _erase_region(const Vector2i &p_region_loc);
+	real_t _get_region_blend(const Vector2 &p_uv2, const real_t p_region_blend) const;
 	void _copy_paste_dfr(const Terrain3DRegion *p_src_region, const Rect2i &p_src_rect, const Rect2i &p_dst_rect, const Terrain3DRegion *p_dst_region);
 	Error _save_export_image(const MapType p_map_type, const Ref<Image> &p_img, const String &p_path, const String &p_ext) const;
 
@@ -157,15 +160,15 @@ public:
 
 	void set_pixel(const MapType p_map_type, const Vector3 &p_global_position, const Color &p_pixel);
 	Color get_pixel(const MapType p_map_type, const Vector3 &p_global_position) const;
-	Color get_pixel_descaled(const MapType p_map_type, const Vector2i &p_vgrid) const;
+	inline Color get_pixel_descaled(const MapType p_map_type, const Vector2i &p_vgrid) const;
 
 	// Height Map
 	void set_height(const Vector3 &p_global_position, const real_t p_height);
 	real_t get_height(const Vector3 &p_global_position) const;
-	real_t get_surface_height(const Vector3 &p_global_position) const;
-	real_t get_modified_height(const Vector2i &p_vgrid) const;
+	inline real_t get_surface_height(const Vector3 &p_global_position) const;
+	inline real_t get_modified_height(const Vector2i &p_vgrid) const;
 	real_t get_region_blend(const Vector2 &p_uv2) const;
-	Vector3 get_normal(const Vector3 &p_global_position) const;
+	inline Vector3 get_normal(const Vector3 &p_global_position) const;
 	bool is_in_slope(const Vector3 &p_global_position, const Vector2 &p_slope_range, const Vector3 &p_normal = V3_ZERO) const;
 
 	// Control Map
@@ -458,6 +461,30 @@ inline void Terrain3DData::update_master_heights(const Vector2 &p_low_high) {
 	if (p_low_high.y > _master_height_range.y) {
 		_master_height_range.y = p_low_high.y;
 	}
+}
+
+// Inline functions that use MapSampler, which must be complete. Each makes a MapSampler for one call.
+#include "map_sampler.h"
+
+// Expects descaled, snapped/floored global position - vertex grid
+inline Color Terrain3DData::get_pixel_descaled(const MapType p_map_type, const Vector2i &p_vgrid) const {
+	ERR_FAIL_INDEX_V_MSG(p_map_type, TYPE_MAX, COLOR_NAN, "Specified map type out of range");
+	return MapSampler(this).get_pixel(p_map_type, p_vgrid);
+}
+
+// Returns the interpolated height, modified by the world background, at the global position
+inline real_t Terrain3DData::get_surface_height(const Vector3 &p_global_position) const {
+	return MapSampler(this).get_surface_height(p_global_position);
+}
+
+// Expects descaled, snapped/floored global position - vertex grid
+// Returns height modified by world background region blend, ground level
+inline real_t Terrain3DData::get_modified_height(const Vector2i &p_vgrid) const {
+	return MapSampler(this).get_modified_height(p_vgrid);
+}
+
+inline Vector3 Terrain3DData::get_normal(const Vector3 &p_global_position) const {
+	return MapSampler(this).get_normal(p_global_position);
 }
 
 #endif // TERRAIN3D_DATA_CLASS_H
