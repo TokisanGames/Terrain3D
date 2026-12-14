@@ -8,161 +8,164 @@
     <Filter Include="2. Docs">
       <UniqueIdentifier>{cddadac5-d2a5-45b0-947d-d3e2b055c87c}</UniqueIdentifier>
     </Filter>
-    <Filter Include="6. C++">
-      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
-      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
-    </Filter>
-    <Filter Include="5. Headers">
-      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
-      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
-    </Filter>
     <Filter Include="4. Shaders">
       <UniqueIdentifier>{fa4f3a1c-e2a4-4421-9b19-e15c14fce184}</UniqueIdentifier>
     </Filter>
     <Filter Include="3. XML">
       <UniqueIdentifier>{0d771ba6-8e4a-4985-895c-d9b8eec8b3fd}</UniqueIdentifier>
     </Filter>
+    <Filter Include="5. Tests">
+      <UniqueIdentifier>{92f002fa-3cdd-4af1-8588-6b0ca3297e11}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="6. Headers">
+      <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;h++;hm;inl;inc;ipp;xsd</Extensions>
+    </Filter>
+    <Filter Include="7. C++">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\terrain_3d_assets.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\terrain_3d_mesher.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\register_types.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\terrain_3d.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\terrain_3d_editor.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\terrain_3d_material.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\constants.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\generated_texture.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\map_sampler.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\logger.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\terrain_3d_util.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\terrain_3d_instancer.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\terrain_3d_mesh_asset.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\terrain_3d_texture_asset.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\terrain_3d_asset_resource.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\terrain_3d_region.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\terrain_3d_data.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\terrain_3d_collision.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include="src\target_node_3d.h">
-      <Filter>5. Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="tests\tests.h">
-      <Filter>5. Headers</Filter>
+      <Filter>6. Headers</Filter>
     </ClInclude>
     <ClInclude Include=".github\actions\build-artifact\action.yml">
       <Filter>1. Project Files</Filter>
     </ClInclude>
+    <ClInclude Include="tests\tests.h">
+      <Filter>5. Tests</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\terrain_3d_mesher.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\register_types.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\terrain_3d.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\terrain_3d_editor.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\terrain_3d_texture_asset.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\terrain_3d_assets.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\terrain_3d_material.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\generated_texture.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\map_sampler.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\terrain_3d_util.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\terrain_3d_instancer.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\terrain_3d_mesh_asset.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\terrain_3d_region.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\terrain_3d_data.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="src\terrain_3d_collision.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>7. C++</Filter>
     </ClCompile>
     <ClCompile Include="tests\test_assets.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>5. Tests</Filter>
     </ClCompile>
     <ClCompile Include="tests\test_collision.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>5. Tests</Filter>
     </ClCompile>
     <ClCompile Include="tests\test_data.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>5. Tests</Filter>
     </ClCompile>
     <ClCompile Include="tests\test_differs.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>5. Tests</Filter>
     </ClCompile>
     <ClCompile Include="tests\test_editor.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>5. Tests</Filter>
     </ClCompile>
     <ClCompile Include="tests\test_height.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>5. Tests</Filter>
     </ClCompile>
     <ClCompile Include="tests\test_properties.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>5. Tests</Filter>
     </ClCompile>
     <ClCompile Include="tests\test_region.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>5. Tests</Filter>
     </ClCompile>
     <ClCompile Include="tests\test_util.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>5. Tests</Filter>
     </ClCompile>
     <ClCompile Include="tests\tests.cpp">
-      <Filter>6. C++</Filter>
+      <Filter>5. Tests</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
