@@ -53,6 +53,9 @@ private:
 	// <V2I_MAX, N> means update mesh ID N in all regions
 	using V2IIntPair = HashSet<Pair<Vector2i, int>>;
 	V2IIntPair _queued_updates;
+	// Subset of _queued_updates that must update every cell. Pairs queued only by append_region()
+	// update just the cells marked modified, leaving existing MMIs of unchanged cells as they are.
+	V2IIntPair _queued_full_updates;
 
 	InstancerMode _mode = NORMAL;
 	LocalVector<uint32_t> _density_counters;
@@ -60,7 +63,8 @@ private:
 	uint32_t _update_density_count(const uint32_t p_id, const real_t p_density);
 	int _get_master_lod(const Ref<Terrain3DMeshAsset> &p_ma);
 	void _process_updates();
-	void _update_mmi_by_region(const Terrain3DRegion *p_region, const int p_mesh_id);
+	void _update_mmi_by_region(const Terrain3DRegion *p_region, const int p_mesh_id, const bool p_modified_only = false);
+	void _queue_update(const int p_mesh_id, const Vector2i &p_region_loc, const bool p_rebuild, const bool p_modified_only);
 	void _set_mmi_lod_ranges(RID p_mmi, const Ref<Terrain3DMeshAsset> &p_ma, const int p_lod);
 	void _update_vertex_spacing(const real_t p_vertex_spacing);
 	void _destroy_mmi_by_mesh(const int p_mesh_id);
