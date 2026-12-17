@@ -195,31 +195,11 @@ func _bake_nav_region_nav_mesh(p_nav_region: NavigationRegion3D) -> void:
 	var nav_mesh: NavigationMesh = p_nav_region.navigation_mesh
 	assert(nav_mesh != null)
 	
-	var source_geometry_data := NavigationMeshSourceGeometryData3D.new()
-	NavigationServer3D.parse_source_geometry_data(nav_mesh, source_geometry_data, p_nav_region)
-	
-	for terrain in find_nav_region_terrains(p_nav_region):
-		var aabb: AABB = nav_mesh.filter_baking_aabb
-		aabb.position += nav_mesh.filter_baking_aabb_offset
-		aabb = p_nav_region.global_transform * aabb
-		var faces: PackedVector3Array = terrain.generate_nav_mesh_source_geometry(aabb)
-		if not faces.is_empty():
-			source_geometry_data.add_faces(faces, Transform3D.IDENTITY)
-	
-	NavigationServer3D.bake_from_source_geometry_data(nav_mesh, source_geometry_data)
-	
-	_postprocess_nav_mesh(nav_mesh)
-	
-	# Assign null first to force the debug display to actually update:
-	p_nav_region.set_navigation_mesh(null)
-	p_nav_region.set_navigation_mesh(nav_mesh)
+	p_nav_region.bake_navigation_mesh(true)
 	
 	# Trigger save to disk if it is saved as an external file
 	if not nav_mesh.get_path().is_empty():
 		ResourceSaver.save(nav_mesh, nav_mesh.get_path(), ResourceSaver.FLAG_COMPRESS)
-	
-	# Let other editor plugins and tool scripts know the nav mesh was just baked:
-	p_nav_region.bake_finished.emit()
 
 
 func _postprocess_nav_mesh(p_nav_mesh: NavigationMesh) -> void:

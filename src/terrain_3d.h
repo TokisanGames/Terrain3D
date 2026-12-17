@@ -38,6 +38,12 @@ public: // Constants
 		SIZE_2048 = 2048,
 	};
 
+	enum NavigationBakeMode {
+		NAVIGATION_NONE = 0,
+		NAVIGATION_PAINTED = 1,
+		NAVIGATION_FULL = 2,
+	};
+
 private:
 	String _version = "1.2.0-dev";
 	String _data_directory;
@@ -99,6 +105,12 @@ private:
 
 	// Rendering
 	bool _free_editor_textures = true;
+
+	// Navigation
+	NavigationBakeMode _navigation_bake_mode = NavigationBakeMode::NAVIGATION_PAINTED;
+	Callable _navmesh_source_geometry_parsing_callback;
+	RID _navmesh_source_geometry_parser;
+
 	// Mouse cursor
 	SubViewport *_mouse_vp = nullptr;
 	Camera3D *_mouse_cam = nullptr;
@@ -140,6 +152,9 @@ private:
 			const Terrain3DData::HeightFilter p_filter, const bool require_nav, const AABB &p_global_aabb) const;
 	void _generate_triangle_pair(MapSampler &p_sampler, PackedVector3Array &p_vertices, PackedVector2Array *p_uvs,
 			const int32_t p_lod, const Terrain3DData::HeightFilter p_filter, const bool require_nav, const int32_t x, const int32_t z) const;
+
+	void _navmesh_parse_init();
+	void _navmesh_parse_destroy();
 
 public:
 	static DebugLevel debug_level; // Initialized in terrain_3d.cpp
@@ -273,11 +288,17 @@ public:
 	void set_instancer_mode(const InstancerMode p_mode) { _instancer ? _instancer->set_mode(p_mode) : void(); }
 	InstancerMode get_instancer_mode() const { return _instancer ? _instancer->get_mode() : InstancerMode::NORMAL; }
 
+	// Navigation
+	void navmesh_parse_source_geometry(Ref<NavigationMesh> p_navigation_mesh, Ref<NavigationMeshSourceGeometryData3D> p_source_geometry_data, Node *p_node);
+	PackedVector3Array generate_nav_mesh_source_geometry(const AABB &p_global_aabb, const bool p_require_nav = true) const;
+
+	void set_navigation_bake_mode(const NavigationBakeMode p_mode) { _navigation_bake_mode = p_mode; }
+	NavigationBakeMode get_navigation_bake_mode() const { return _navigation_bake_mode; }
+
 	// Utility
 	Vector3 get_intersection(const Vector3 &p_src_pos, const Vector3 &p_direction, const bool p_gpu_mode = false);
 	Dictionary get_raycast_result(const Vector3 &p_src_pos, const Vector3 &p_direction, const uint32_t p_col_mask = 0xFFFFFFFF, const bool p_exclude_self = false) const;
 	Ref<Mesh> bake_mesh(const int p_lod, const Terrain3DData::HeightFilter p_filter = Terrain3DData::HEIGHT_FILTER_NEAREST) const;
-	PackedVector3Array generate_nav_mesh_source_geometry(const AABB &p_global_aabb, const bool p_require_nav = true) const;
 
 	// Warnings
 	void set_warning(const uint8_t p_warning, const bool p_enabled);
@@ -344,6 +365,7 @@ protected:
 
 VARIANT_ENUM_CAST(Terrain3D::DebugLevel);
 VARIANT_ENUM_CAST(Terrain3D::RegionSize);
+VARIANT_ENUM_CAST(Terrain3D::NavigationBakeMode);
 
 constexpr Terrain3D::DebugLevel MESG = Terrain3D::DebugLevel::MESG;
 constexpr Terrain3D::DebugLevel WARN = Terrain3D::DebugLevel::WARN;
