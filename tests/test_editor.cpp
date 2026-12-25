@@ -4,6 +4,7 @@
 
 #include "terrain_3d.h"
 #include "terrain_3d_editor.h"
+#include "terrain_3d_texture_asset.h"
 #include "tests.h"
 
 // Tests sculpting operations through Terrain3DEditor, as the editor plugin drives them
@@ -81,10 +82,98 @@ void test_erode(Terrain3D *p_terrain) {
 	memdelete(editor);
 }
 
+// Paints all of region 0,0 with full strength dabs, only within p_slope
+void paint(Terrain3DEditor *p_editor, const Terrain3DEditor::Tool p_tool, const Vector2 &p_slope, const int p_dabs = 1,
+		const Terrain3DEditor::Operation p_operation = Terrain3DEditor::ADD) {
+	Ref<Image> image = Image::create_empty(32, 32, false, Image::FORMAT_RF);
+	image->fill(Color(1.f, 0.f, 0.f, 1.f));
+	Dictionary brush;
+	brush["brush"] = Array::make(image, ImageTexture::create_from_image(image));
+	brush["size"] = 200.f;
+	brush["strength"] = 100.f; // Percent
+	brush["color"] = Color(0.f, 0.f, 0.f, 1.f);
+	brush["slope"] = p_slope;
+	brush["texture_asset_ids"] = TypedArray<int>(Array::make(1));
+	brush["auto_regions"] = false;
+	brush["align_to_view"] = false;
+	p_editor->set_brush_data(brush);
+	p_editor->set_tool(p_tool);
+	p_editor->set_operation(p_operation);
+	const Vector3 position(32.f, 0.f, 32.f);
+	p_editor->start_operation(position);
+	for (int i = 0; i < p_dabs; i++) {
+		p_editor->operate(position, 0.f);
+	}
+	Terrain3DTests::ExpectErrors expect; // Undo needs the editor plugin
+	p_editor->stop_operation();
+}
+
+// Tools that blend fade within the slope range, and don't change anything outside of it
+void test_slope_filter(Terrain3D *p_terrain) {
+	Terrain3DData *data = p_terrain->get_data();
+	Terrain3DEditor *editor = memnew(Terrain3DEditor);
+	editor->set_terrain(p_terrain);
+	// Slope increases with x, from 0 to 45 degrees
+	fill_heights(p_terrain, [](const int p_x, const int p_z) { return real_t(p_x * p_x) / (2.f * SIZE); });
+
+	for (const Vector2 &range : { Vector2(0.f, 30.f), Vector2(15.f, 35.f), Vector2(20.f, 24.f), Vector2(20.f, 90.f), Vector2(0.f, 90.f) }) {
+		data->get_region(V2I_ZERO)->get_color_map()->fill(COLOR_ROUGHNESS);
+		paint(editor, Terrain3DEditor::COLOR, range);
+		int outside_changed = 0;
+		int inside_partial = 0;
+		int faded = 0;
+		real_t most = 0.f;
+		for (int x = 0; x < SIZE - 2; x++) { // The last has no slope, as it needs the next region
+			const Vector3 pos(x + .5f, 0.f, 32.5f); // Brushes read the slope at the center
+			const real_t slope = Math::rad_to_deg(data->get_normal(pos).angle_to(V3_UP));
+			const real_t painted = 1.f - data->get_color(pos).r;
+			most = MAX(most, painted);
+			const real_t low = range.x > 0.f ? slope - range.x : 90.f; // Degrees within each end
+			const real_t high = range.y < 90.f ? range.y - slope : 90.f;
+			if (MIN(low, high) < 0.f) {
+				outside_changed += painted != 0.f ? 1 : 0;
+			} else if (MIN(low, high) > 5.f) {
+				inside_partial += painted != 1.f ? 1 : 0;
+			} else {
+				faded += (painted > 0.1f && painted < 0.9f) ? 1 : 0;
+			}
+		}
+		EXPECT_EQ(outside_changed, 0);
+		EXPECT_EQ(inside_partial, 0);
+		EXPECT_TRUE(most > 0.8f); // Narrow ranges are painted too
+		EXPECT_EQ(faded > 0, range != Vector2(0.f, 90.f));
+	}
+
+	// Spraying a texture blends less near the end of the range, and base painting fills all of it
+	for (int i = 0; i < 2; i++) {
+		Ref<Terrain3DTextureAsset> texture;
+		texture.instantiate();
+		p_terrain->get_assets()->set_texture_asset(i, texture);
+	}
+	const Vector2 range(0.f, 30.f);
+	auto blend_at = [&](const real_t p_slope) {
+		const real_t x = Math::tan(Math::deg_to_rad(p_slope)) * SIZE;
+		return data->get_control_blend(Vector3(Math::floor(x) + .5f, 0.f, 32.5f));
+	};
+	paint(editor, Terrain3DEditor::TEXTURE, range, 10);
+	EXPECT_TRUE(blend_at(15.f) > 0.4f);
+	EXPECT_TRUE(blend_at(27.5f) > 0.05f && blend_at(27.5f) < blend_at(15.f) - 0.05f);
+	EXPECT_EQ(blend_at(31.f), 0.f);
+	paint(editor, Terrain3DEditor::TEXTURE, range, 1, Terrain3DEditor::REPLACE);
+	auto base_at = [&](const real_t p_slope) {
+		return int(data->get_control_base_id(Vector3(Math::floor(Math::tan(Math::deg_to_rad(p_slope)) * SIZE) + .5f, 0.f, 32.5f)));
+	};
+	EXPECT_EQ(base_at(15.f), 1);
+	EXPECT_EQ(base_at(29.f), 1);
+	EXPECT_EQ(base_at(31.f), 0);
+	memdelete(editor);
+}
+
 } // namespace
 
 void test_editor(Terrain3D *p_terrain) {
 	Terrain3D *terrain = Terrain3DTests::create_test_terrain(p_terrain, SIZE);
 	test_erode(terrain);
+	test_slope_filter(terrain);
 	Terrain3DTests::free_test_terrain(terrain);
 }
