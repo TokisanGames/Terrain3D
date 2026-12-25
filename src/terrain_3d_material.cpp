@@ -619,17 +619,13 @@ void Terrain3DMaterial::_update_shader() {
 	}
 
 	// Update custom shader params in RenderingServer
-	{
-		// Populate _active_params
-		List<PropertyInfo> pi;
-		_get_property_list(&pi);
-		LOG(EXTREME, "_active_params: ", _active_params);
-		Util::print_dict("_shader_params", _shader_params, EXTREME);
-	}
+	_refresh_shader_params();
+	LOG(EXTREME, "_active_params: ", _active_params);
+	Util::print_dict("_shader_params", _shader_params, EXTREME);
 
 	// Fetch saved shader parameters, converting textures to RIDs
 	for (const StringName &param : _active_params) {
-		Variant value = _shader_params[param];
+		Variant value = _shader_params.get(param, Variant());
 		if (value.get_type() == Variant::OBJECT) {
 			Ref<Texture> tex = value;
 			if (tex.is_valid()) {
@@ -790,9 +786,132 @@ void Terrain3DMaterial::_update_uniforms(const RID &p_material, const uint32_t p
 	RS->material_set_param(p_material, "_texture_displacement_array", asset_list->get_texture_displacements());
 }
 
+// Reads the public parameters of the current shaders, and caches them for the property functions, which
+// Godot may call from other threads. Call from the main thread whenever the shaders change.
+void Terrain3DMaterial::_refresh_shader_params() {
+	IS_INIT(VOID);
+	Array param_list;
+	if (_shader_override_enabled && _shader_override.is_valid()) {
+		// Get shader parameters from custom shader
+		param_list = _shader_override->get_shader_uniform_list(true);
+	} else {
+		// Get shader parameters from default shader (eg world_noise)
+		param_list = RS->get_shader_parameter_list(get_shader_rid());
+	}
+	int buffer_param = param_list.size();
+	if (_buffer_shader_override_enabled && _buffer_shader_override.is_valid()) {
+		// Get shader parameters from custom shader
+		param_list.append_array(_buffer_shader_override->get_shader_uniform_list(true));
+	} else {
+		if (_terrain->get_tessellation_level() > 0) {
+			// Get shader parameters from default shader (eg world_noise)
+			param_list.append_array(RS->get_shader_parameter_list(get_buffer_shader_rid()));
+		}
+	}
+
+	TypedArray<StringName> new_active_params;
+	Dictionary grouped_params;
+	StringName current_group = StringName("shader_uniforms.general");
+	grouped_params[current_group] = Array();
+	for (int i = 0; i < param_list.size(); i++) {
+		Dictionary dict = param_list[i];
+		StringName name = dict["name"];
+
+		// An empty name indicates a group being closed, reset to the "general" group.
+		if (name.is_empty() && i < buffer_param) {
+			current_group = StringName("shader_uniforms.general");
+		}
+
+		// Filter out private uniforms that start with _ and nulls
+		if (!String(name).begins_with("_") && !name.is_empty()) {
+			uint64_t use = dict["usage"];
+			if (use == PROPERTY_USAGE_GROUP) {
+				PackedStringArray split_name = String(name).split("::");
+				dict["name"] = split_name[MAX(split_name.size() - 1, 0)].capitalize();
+				// Ensure sub groups are batched with their parent group
+				current_group = split_name[0].capitalize();
+				dict["usage"] = String(name).contains("::") ? PROPERTY_USAGE_SUBGROUP : PROPERTY_USAGE_GROUP;
+			} else {
+				// Filter out duplicate non-groups entries from displacement buffer shader
+				if (new_active_params.has(name)) {
+					continue;
+				}
+				dict["usage"] = PROPERTY_USAGE_EDITOR;
+			}
+			// Filter out extraneous parameters from the inspector if they are not present in the terrain shader.
+			if (i >= buffer_param && (!new_active_params.has(name) && use != PROPERTY_USAGE_GROUP) && !String(current_group).contains("Displacement")) {
+				LOG(INFO, "Displacement buffer has active parameter: ", name, " not present in terrain shader.");
+				continue;
+			}
+			// Write dict to grouped arrays to ensure property list groups are populated contigiously.
+			Array group;
+			if (grouped_params.has(current_group)) {
+				group = grouped_params[current_group];
+			} else {
+				grouped_params[current_group] = Array();
+				group = grouped_params[current_group];
+			}
+			group.push_back(dict);
+			grouped_params[current_group] = group;
+
+			// Populate list of public parameters for current shader
+			new_active_params.push_back(name);
+
+			// Store this param in a dictionary that is saved in the resource file
+			// Initially set with default value
+			// Also acts as a cache for _get
+			// Property usage above set to EDITOR so it won't be redundantly saved,
+			// which won't get loaded since there is no bound property.
+			if (!_shader_params.has(name)) {
+				Variant default_value;
+				_property_get_revert(name, default_value);
+				MutexLock lock(_params_mutex);
+				_shader_params[name] = default_value;
+			}
+		}
+	}
+
+	// Convert to the format of Godot's property list
+	Vector<PropertyInfo> new_param_properties;
+	Array keys = grouped_params.keys();
+	for (int i = 0; i < keys.size(); i++) {
+		StringName key = keys[i];
+		Array group = grouped_params[key];
+		for (int k = 0; k < group.size(); k++) {
+			Dictionary dict = group[k];
+			PropertyInfo pi;
+			pi.class_name = dict["class_name"];
+			pi.name = dict["name"];
+			pi.type = Variant::Type(int(dict["type"]));
+			pi.hint = dict["hint"];
+			pi.hint_string = dict["hint_string"];
+			pi.usage = dict["usage"];
+			new_param_properties.push_back(pi);
+		}
+	}
+
+	MutexLock lock(_params_mutex);
+	_active_params = new_active_params;
+	_param_properties = new_param_properties;
+}
+
+bool Terrain3DMaterial::_is_active_param(const StringName &p_name) const {
+	MutexLock lock(_params_mutex);
+	return _active_params.has(p_name);
+}
+
 void Terrain3DMaterial::_set_shader_parameters(const Dictionary &p_dict) {
-	SET_IF_DIFF(_shader_params, p_dict);
+	{
+		MutexLock lock(_params_mutex);
+		SET_IF_DIFF(_shader_params, p_dict);
+	}
 	LOG(INFO, "Setting shader params dictionary: ", p_dict.size());
+}
+
+// Returns a copy, as Godot may read it on another thread while saving
+Dictionary Terrain3DMaterial::_get_shader_parameters() const {
+	MutexLock lock(_params_mutex);
+	return _shader_params.duplicate();
 }
 
 ///////////////////////////
@@ -840,8 +959,12 @@ void Terrain3DMaterial::destroy() {
 	_shader.unref();
 	_buffer_shader.unref();
 	_shader_code.clear();
-	_active_params.clear();
-	_shader_params.clear();
+	{
+		MutexLock lock(_params_mutex);
+		_active_params = TypedArray<StringName>();
+		_param_properties.clear();
+		_shader_params = Dictionary();
+	}
 	_generated_dummy.clear();
 	if (_material.is_valid()) {
 		RS->free_rid(_material);
@@ -1184,6 +1307,7 @@ Error Terrain3DMaterial::save(const String &p_path) {
 		}
 		if (!has) {
 			LOG(DEBUG, "'", name, "' not found in shader parameters. Removing from dictionary.");
+			MutexLock lock(_params_mutex);
 			_shader_params.erase(name);
 		}
 	}
@@ -1207,113 +1331,25 @@ Error Terrain3DMaterial::save(const String &p_path) {
 // Protected Functions
 ///////////////////////////
 
-// Add shader uniforms to properties. Hides uniforms that begin with _
+// Add shader uniforms to properties. Godot may call this and the functions below from other threads, eg.
+// when saving, so they only read what _refresh_shader_params() cached.
 void Terrain3DMaterial::_get_property_list(List<PropertyInfo> *p_list) const {
 	Resource::_get_property_list(p_list);
 	IS_INIT(VOID);
-	Array param_list;
-	if (_shader_override_enabled && _shader_override.is_valid()) {
-		// Get shader parameters from custom shader
-		param_list = _shader_override->get_shader_uniform_list(true);
-	} else {
-		// Get shader parameters from default shader (eg world_noise)
-		param_list = RS->get_shader_parameter_list(get_shader_rid());
+	Vector<PropertyInfo> param_properties;
+	{
+		MutexLock lock(_params_mutex);
+		param_properties = _param_properties;
 	}
-	int buffer_param = param_list.size();
-	if (_buffer_shader_override_enabled && _buffer_shader_override.is_valid()) {
-		// Get shader parameters from custom shader
-		param_list.append_array(_buffer_shader_override->get_shader_uniform_list(true));
-	} else {
-		if (_terrain->get_tessellation_level() > 0) {
-			// Get shader parameters from default shader (eg world_noise)
-			param_list.append_array(RS->get_shader_parameter_list(get_buffer_shader_rid()));
-		}
+	for (const PropertyInfo &pi : param_properties) {
+		p_list->push_back(pi);
 	}
-
-	TypedArray<StringName> new_active_params;
-	Dictionary grouped_params;
-	StringName current_group = StringName("shader_uniforms.general");
-	grouped_params[current_group] = Array();
-	for (int i = 0; i < param_list.size(); i++) {
-		Dictionary dict = param_list[i];
-		StringName name = dict["name"];
-
-		// An empty name indicates a group being closed, reset to the "general" group.
-		if (name.is_empty() && i < buffer_param) {
-			current_group = StringName("shader_uniforms.general");
-		}
-
-		// Filter out private uniforms that start with _ and nulls
-		if (!String(name).begins_with("_") && !name.is_empty()) {
-			uint64_t use = dict["usage"];
-			if (use == PROPERTY_USAGE_GROUP) {
-				PackedStringArray split_name = String(name).split("::");
-				dict["name"] = split_name[MAX(split_name.size() - 1, 0)].capitalize();
-				// Ensure sub groups are batched with their parent group
-				current_group = split_name[0].capitalize();
-				dict["usage"] = String(name).contains("::") ? PROPERTY_USAGE_SUBGROUP : PROPERTY_USAGE_GROUP;
-			} else {
-				// Filter out duplicate non-groups entries from displacement buffer shader
-				if (new_active_params.has(name)) {
-					continue;
-				}
-				dict["usage"] = PROPERTY_USAGE_EDITOR;
-			}
-			// Filter out extraneous parameters from the inspector if they are not present in the terrain shader.
-			if (i >= buffer_param && (!new_active_params.has(name) && use != PROPERTY_USAGE_GROUP) && !String(current_group).contains("Displacement")) {
-				LOG(INFO, "Displacement buffer has active parameter: ", name, " not present in terrain shader.");
-				continue;
-			}
-			// Write dict to grouped arrays to ensure property list groups are populated contigiously.
-			Array group;
-			if (grouped_params.has(current_group)) {
-				group = grouped_params[current_group];
-			} else {
-				grouped_params[current_group] = Array();
-				group = grouped_params[current_group];
-			}
-			group.push_back(dict);
-			grouped_params[current_group] = group;
-
-			// Populate list of public parameters for current shader
-			new_active_params.push_back(name);
-
-			// Store this param in a dictionary that is saved in the resource file
-			// Initially set with default value
-			// Also acts as a cache for _get
-			// Property usage above set to EDITOR so it won't be redundantly saved,
-			// which won't get loaded since there is no bound property.
-			if (!_shader_params.has(name)) {
-				_property_get_revert(name, _shader_params[name]);
-			}
-		}
-	}
-	_active_params = new_active_params;
-
-	// Populate Godot's property list
-	Array keys = grouped_params.keys();
-	for (int i = 0; i < keys.size(); i++) {
-		StringName key = keys[i];
-		Array group = grouped_params[key];
-		for (int k = 0; k < group.size(); k++) {
-			Dictionary dict = group[k];
-			PropertyInfo pi;
-			pi.class_name = dict["class_name"];
-			pi.name = dict["name"];
-			pi.type = Variant::Type(int(dict["type"]));
-			pi.hint = dict["hint"];
-			pi.hint_string = dict["hint_string"];
-			pi.usage = dict["usage"];
-			p_list->push_back(pi);
-		}
-	}
-	return;
 }
 
 // Flag uniforms with non-default values
 // This is called 10x more than the others, so be efficient
 bool Terrain3DMaterial::_property_can_revert(const StringName &p_name) const {
-	IS_INIT_COND(!_active_params.has(p_name), Resource::_property_can_revert(p_name));
+	IS_INIT_COND(!_is_active_param(p_name), Resource::_property_can_revert(p_name));
 	Variant default_value = RS->shader_get_parameter_default(get_shader_rid(), p_name);
 	Variant current_value = RS->material_get_param(_material, p_name);
 	return default_value != current_value;
@@ -1321,7 +1357,7 @@ bool Terrain3DMaterial::_property_can_revert(const StringName &p_name) const {
 
 // Provide uniform default values in r_property
 bool Terrain3DMaterial::_property_get_revert(const StringName &p_name, Variant &r_property) const {
-	IS_INIT_COND(!_active_params.has(p_name), Resource::_property_get_revert(p_name, r_property));
+	IS_INIT_COND(!_is_active_param(p_name), Resource::_property_get_revert(p_name, r_property));
 	Variant prop = RS->shader_get_parameter_default(get_shader_rid(), p_name);
 	// If the default is nil, check the buffer shader for the default value.
 	if (prop.get_type() == Variant::NIL) {
@@ -1332,9 +1368,10 @@ bool Terrain3DMaterial::_property_get_revert(const StringName &p_name, Variant &
 }
 
 bool Terrain3DMaterial::_set(const StringName &p_name, const Variant &p_property) {
-	IS_INIT_COND(!_active_params.has(p_name), Resource::_set(p_name, p_property));
+	IS_INIT_COND(!_is_active_param(p_name), Resource::_set(p_name, p_property));
 	if (p_property.get_type() == Variant::NIL) {
 		RS->material_set_param(_material, p_name, Variant());
+		MutexLock lock(_params_mutex);
 		_shader_params.erase(p_name);
 		return true;
 	}
@@ -1344,17 +1381,19 @@ bool Terrain3DMaterial::_set(const StringName &p_name, const Variant &p_property
 	if (p_property.get_type() == Variant::OBJECT) {
 		Ref<Texture> tex = p_property;
 		if (tex.is_valid()) {
-			_shader_params[p_name] = tex;
 			RS->material_set_param(_material, p_name, tex->get_rid());
 			RS->material_set_param(_buffer_material, p_name, tex->get_rid());
+			MutexLock lock(_params_mutex);
+			_shader_params[p_name] = tex;
 		} else {
 			RS->material_set_param(_material, p_name, Variant());
 			RS->material_set_param(_buffer_material, p_name, Variant());
 		}
 	} else {
-		_shader_params[p_name] = p_property;
 		RS->material_set_param(_material, p_name, p_property);
 		RS->material_set_param(_buffer_material, p_name, p_property);
+		MutexLock lock(_params_mutex);
+		_shader_params[p_name] = p_property;
 	}
 	return true;
 }
@@ -1362,12 +1401,13 @@ bool Terrain3DMaterial::_set(const StringName &p_name, const Variant &p_property
 // This is called 200x more than the others, every second the material is open in the
 // inspector, so be efficient
 bool Terrain3DMaterial::_get(const StringName &p_name, Variant &r_property) const {
-	IS_INIT_COND(!_active_params.has(p_name), Resource::_get(p_name, r_property));
+	IS_INIT_COND(!_is_active_param(p_name), Resource::_get(p_name, r_property));
 	r_property = RS->material_get_param(_material, p_name);
 	// Material server only has RIDs, but inspector needs objects for things like Textures
 	// So if its an RID, return the object
-	if (r_property.get_type() == Variant::RID && _shader_params.has(p_name)) {
-		r_property = _shader_params[p_name];
+	if (r_property.get_type() == Variant::RID) {
+		MutexLock lock(_params_mutex);
+		r_property = _shader_params.get(p_name, r_property);
 	}
 	if (r_property.get_type() == Variant::NIL) {
 		r_property = RS->shader_get_parameter_default(get_shader_rid(), p_name);
