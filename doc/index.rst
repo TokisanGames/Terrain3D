@@ -97,6 +97,7 @@ See the team in :doc:`docs/authors` and displayed on `github contributors <https
    docs/collision
    docs/displacement
    docs/double_precision
+   docs/origin_shifting
    docs/navigation
    docs/occlusion_culling
    docs/programming_languages

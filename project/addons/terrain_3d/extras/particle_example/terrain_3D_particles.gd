@@ -36,7 +36,11 @@ extends Node3D
 ## Auto set if attached as a child of a Terrain3D node
 @export var terrain: Terrain3D:
 	set(value):
+		if terrain and terrain.origin_shifted.is_connected(_on_origin_shifted):
+			terrain.origin_shifted.disconnect(_on_origin_shifted)
 		terrain = value
+		if terrain:
+			terrain.origin_shifted.connect(_on_origin_shifted)
 		_create_grid()
 
 
@@ -144,6 +148,14 @@ func _physics_process(delta: float) -> void:
 		set_physics_process(false)
 
 
+# Move the grid with the terrain. Particles are placed when they start, so they must be restarted.
+func _on_origin_shifted(shift: Vector3) -> void:
+	last_pos += shift
+	_update_process_parameters()
+	RenderingServer.material_set_param(process_material.get_rid(), "camera_position", last_pos.snapped(Vector3.ONE))
+	_position_grid(last_pos.snapped(Vector3.ONE))
+
+
 func _create_grid() -> void:
 	_destroy_grid()
 	if not terrain:
@@ -229,6 +241,7 @@ func _update_process_parameters() -> void:
 			RenderingServer.material_set_param(process_rid, "_region_size", terrain.region_size)
 			RenderingServer.material_set_param(process_rid, "_region_texel_size", 1.0 / terrain.region_size)
 			RenderingServer.material_set_param(process_rid, "_region_map_size", 32)
+			RenderingServer.material_set_param(process_rid, "_origin_offset", Vector2(terrain.data.get_origin_offset()))
 			RenderingServer.material_set_param(process_rid, "_region_map", terrain.data.get_region_map())
 			RenderingServer.material_set_param(process_rid, "_region_locations", terrain.data.get_region_locations())
 			RenderingServer.material_set_param(process_rid, "_height_maps", terrain.data.get_height_maps_rid())

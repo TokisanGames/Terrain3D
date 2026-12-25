@@ -85,6 +85,12 @@
 				Also see [method get_raycast_result] and [method Terrain3DData.get_surface_height] for alternative functions.
 			</description>
 		</method>
+		<method name="get_origin_shift" qualifiers="const">
+			<return type="Vector3" />
+			<description>
+				Returns the sum of all shifts applied by [method shift_origin]. Subtract it from a global position to get one that doesn't change when the origin is shifted.
+			</description>
+		</method>
 		<method name="get_plugin" qualifiers="const">
 			<return type="Object" />
 			<description>
@@ -127,6 +133,15 @@
 			<param index="0" name="plugin" type="Object" />
 			<description>
 				Sets the EditorPlugin Object connected to Terrain3D.
+			</description>
+		</method>
+		<method name="shift_origin">
+			<return type="Vector3" />
+			<param index="0" name="shift" type="Vector3" />
+			<description>
+				Moves the whole terrain, so games with large worlds can keep the player near the world origin and avoid losing floating point precision. Region data, locations, and files are not changed. This only works in a running game.
+				The terrain moves by whole regions, so [param shift] is rounded to the nearest multiple of [member region_size] * [member vertex_spacing] on X and Z. Y is ignored.
+				Returns the shift applied, which is zero if it rounded to nothing. Add it to the position of everything else in your world. See the Origin Shifting page in the documentation.
 			</description>
 		</method>
 		<method name="snap">
@@ -413,6 +428,12 @@
 		<signal name="material_changed">
 			<description>
 				Emitted when [member material] is changed.
+			</description>
+		</signal>
+		<signal name="origin_shifted">
+			<param index="0" name="shift" type="Vector3" />
+			<description>
+				Emitted after [method shift_origin] moves the terrain by [param shift].
 			</description>
 		</signal>
 	</signals>

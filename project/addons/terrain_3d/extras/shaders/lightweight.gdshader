@@ -45,6 +45,7 @@ uniform float _subdiv = 1.0;
 uniform float _region_size = 1024.0;
 uniform float _region_texel_size = 0.0009765625; // = 1./region_size
 uniform int _region_map_size = 32;
+uniform vec2 _origin_offset = vec2(0.); // Vertices from data origin to world origin. See Terrain3D.shift_origin()
 uniform int _region_map[1024];
 uniform vec2 _region_locations[MAX_REGIONS];
 uniform float _texture_normal_depth_array[32];
@@ -212,12 +213,12 @@ void vertex() {
 			round(mod(v_vertex.x * inv_scale, 4.0)) * 0.25))) :
 		// Symmetric shift
 		vertex_fract * round((fract(v_vertex.xz * 0.25 * inv_scale) - 0.5) * 4.0);
-	vec2 start_pos = v_vertex.xz * _vertex_density;
-	vec2 end_pos = (v_vertex.xz - shift * scale) * _vertex_density;
+	vec2 start_pos = v_vertex.xz * _vertex_density + _origin_offset;
+	vec2 end_pos = (v_vertex.xz - shift * scale) * _vertex_density + _origin_offset;
 	v_vertex.xz -= shift * scale * vertex_lerp;
 
 	// UV coordinates in region space. 0-1 covers 1 region, 1-2 is the next region, etc.
-	UV = v_vertex.xz * _vertex_density;
+	UV = v_vertex.xz * _vertex_density + _origin_offset;
 
 	// UV coordinates in region space + texel offset. Values are 0 to 1 within regions
 	UV2 = fma(UV, vec2(_region_texel_size), vec2(0.5 * _region_texel_size));
@@ -397,7 +398,7 @@ void fragment() {
 		// world normal adjustment requires acess to previous id during next iteration
 		vec4 nrm = vec4(0.0, 1.0, 0.0, 1.0);
 
-		vec2 world_uv = v_vertex.xz;
+		vec2 world_uv = v_vertex.xz + _origin_offset * _vertex_spacing;
 		for (int i = 0; i < 4; i++) {
 			for (int t = 0; t < 2; t++) {
 				int id = texture_ids[i][t];

@@ -49,12 +49,14 @@ private:
 	PackedVector3Array _edge_pos;
 
 	RID _material;
+	Vector3 _target_position = V3_ZERO; // Last value sent to the shader
 	int _tessellation_level = 0;
 	int _lods = 0;
 	int _mesh_size = 0;
 	real_t _vertex_spacing = 1.f;
 	uint32_t _render_layers = 1u; // Bit 1 only
 
+	void _snap_to(const Vector3 &p_target_pos);
 	void _generate_mesh_types();
 	RID _generate_mesh(const Vector2i &p_size, const bool p_standard_grid = false);
 	RID _instantiate_mesh(const PackedVector3Array &p_vertices, const PackedInt32Array &p_indices, const AABB &p_aabb);
@@ -73,6 +75,7 @@ public:
 	void destroy();
 
 	void snap();
+	void shift_origin(const Vector3 &p_shift);
 	void reset_target_position() { _last_target_position = V2_MAX; }
 	void update();
 	void update_aabbs(const real_t p_cull_margin = -1.f, const Vector2 &p_height_range = V2_MAX);
