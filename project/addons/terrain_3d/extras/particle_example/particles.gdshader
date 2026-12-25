@@ -60,6 +60,7 @@ uniform float _vertex_density = 1.0; // = 1/_vertex_spacing
 uniform float _region_size = 1024.0;
 uniform float _region_texel_size = 0.0009765625; // = 1/REGION_SIZE
 uniform int _region_map_size = 32;
+uniform vec2 _origin_offset = vec2(0.); // Vertices from data origin to world origin. See Terrain3D.shift_origin()
 uniform int _region_map[1024];
 uniform vec2 _region_locations[MAX_REGIONS];
 uniform highp sampler2DArray _height_maps : repeat_disable;
@@ -150,17 +151,23 @@ void start() {
 	// Move the grid to the emitter, snapping is handled CPU side
 	pos.xz += EMISSION_TRANSFORM[3].xz;
 
+	// Position relative to the data, so particles don't change when the origin is shifted
+	vec2 origin = _origin_offset * _vertex_spacing;
+	vec2 data_pos = pos.xz + origin;
+
 	// Create random values per-instance, incorporating the seed, mask bits to avoid NAN/INF
 	float seed = fract(uintBitsToFloat(RANDOM_SEED & 0x7EFFFFFFu));
-	vec3 r = fract(vec3(random(pos.xz), random(pos.xz + vec2(0.5)), random(pos.xz - vec2(0.5))) + seed);
+	vec3 r = fract(vec3(random(data_pos), random(data_pos + vec2(0.5)), random(data_pos - vec2(0.5))) + seed);
 	// Randomize instance spacing
 	pos.x += ((r.x * 2.0) - 1.0) * random_spacing * instance_spacing;
 	pos.z += ((r.z * 2.0) - 1.0) * random_spacing * instance_spacing;
 
+	data_pos = pos.xz + origin;
+
 	// Lookup offsets, ID and blend weight
 	const vec3 offsets = vec3(0, 1, 2);
-	vec2 index_id = floor(pos.xz * _vertex_density);
-	vec2 weight = fract(pos.xz * _vertex_density);
+	vec2 index_id = floor(data_pos * _vertex_density);
+	vec2 weight = fract(data_pos * _vertex_density);
 	vec2 invert = 1.0 - weight;
 	vec4 weights = vec4(
 		invert.x * weight.y, // 0
@@ -208,7 +215,7 @@ void start() {
 	TRANSFORM = mat4(1.0);
 	vec3 orientation = vec3(0., 1., 0.);
 
-	vec2 uv = (pos.xz) * main_noise_scale;
+	vec2 uv = data_pos * main_noise_scale;
 	float noise = textureLod(main_noise, uv, 0.0).r;
 	float clods = smoothstep(clod_min_threshold, clod_max_threshold, noise) * clod_scale_boost;
 	float patch = smoothstep(patch_min_threshold, patch_max_threshold, noise);
@@ -287,7 +294,7 @@ void start() {
 			pos.xz = vec2(100000.0);
 	}
 
-	if (length(camera_position - pos) > max_dist || get_index_coord(pos.xz).z < 0) {
+	if (length(camera_position - pos) > max_dist || get_index_coord(data_pos * _vertex_density).z < 0) {
 		pos.y = 0. / 0.;
 		pos.xz = vec2(100000.0);
 	} else {
@@ -312,7 +319,7 @@ void start() {
 
 void process() {
 	// Extract world space UV from Transform Matrix
-	vec2 uv = (TRANSFORM[3].xz + CUSTOM.rg * wind_dithering) * noise_scale;
+	vec2 uv = (TRANSFORM[3].xz + _origin_offset * _vertex_spacing + CUSTOM.rg * wind_dithering) * noise_scale;
 	// Scaled wind noise, updated per instance, at process FPS. Passed to Vertex()
 	CUSTOM[2] = textureLod(main_noise, uv + TIME * wind_speed * normalize(wind_direction), 0.0).r * wind_strength;
 }

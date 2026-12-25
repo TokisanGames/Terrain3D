@@ -717,6 +717,7 @@ void Terrain3DMaterial::_update_uniforms(const RID &p_material, const uint32_t p
 		padded_locations_ptr[i] = region_locations[i];
 	}
 	RS->material_set_param(p_material, "_region_locations", padded_locations);
+	RS->material_set_param(p_material, "_origin_offset", Vector2(data->get_origin_offset()));
 
 	real_t region_size = real_t(_terrain->get_region_size());
 	LOG(EXTREME, "Setting region size in material: ", region_size);

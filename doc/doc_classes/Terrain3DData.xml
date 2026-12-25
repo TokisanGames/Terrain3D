@@ -220,6 +220,12 @@
 				Returns [code skip-lint]Vector3(NAN, NAN, NAN)[/code] if the requested position is a hole or outside of defined regions.
 			</description>
 		</method>
+		<method name="get_origin_offset" qualifiers="const">
+			<return type="Vector2i" />
+			<description>
+				Returns the vertex grid coordinates of the world origin, which is (0, 0) until [method Terrain3D.shift_origin] is used. Custom shaders receive this as [code skip-lint]_origin_offset[/code].
+			</description>
+		</method>
 		<method name="get_pixel" qualifiers="const">
 			<return type="Color" />
 			<param index="0" name="map_type" type="int" enum="Terrain3DRegion.MapType" />
@@ -613,6 +619,13 @@
 				Calculates [code skip-lint]posmod(vgrid, region_size)[/code].
 			</description>
 		</method>
+		<method name="vgrid_to_world" qualifiers="const">
+			<return type="Vector3" />
+			<param index="0" name="vgrid" type="Vector2i" />
+			<description>
+				Returns the global position of the given descaled vertex grid coordinates, with Y set to 0. This is the inverse of [method world_to_vgrid].
+			</description>
+		</method>
 		<method name="world_to_pixelv" qualifiers="const">
 			<return type="Vector2i" />
 			<param index="0" name="global_position" type="Vector3" />
@@ -627,7 +640,7 @@
 			<param index="0" name="global_position" type="Vector3" />
 			<description>
 				Returns the descaled vertex grid for the given global position.
-				Calculates [code skip-lint]floor(global_position / vertex_spacing)[/code].
+				Calculates [code skip-lint]floor(global_position / vertex_spacing) + origin_offset[/code]. See [method get_origin_offset].
 			</description>
 		</method>
 	</methods>

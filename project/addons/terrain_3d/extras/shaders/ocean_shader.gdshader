@@ -63,6 +63,7 @@ uniform float _subdiv = 1.;
 uniform float _vertex_spacing = 1.;
 uniform float _vertex_density = 1.;
 uniform vec3 _target_pos = vec3(0.,0.,0.);
+uniform vec2 _origin_position = vec2(0.); // World origin before any shifts. See Terrain3D.shift_origin()
 uniform vec3 _light_direction = vec3(0.0, 0.0, 0.0);
 uniform vec3 _light_color : source_color = vec3(1.0, 1.0, 1.0);
 group_uniforms;
@@ -151,7 +152,7 @@ void vertex() {
     v_vertex.xz -= shift * scale * vertex_lerp;
 
 	// UV coordinates in region space. 0-1 covers 1 region, 1-2 is the next region, etc.
-    UV = v_vertex.xz;
+    UV = v_vertex.xz + _origin_position;
 
 	// Set height according to waves
     v_vertex.y = sea_level + ocean_height(UV, ITERATIONS_VERTEX);

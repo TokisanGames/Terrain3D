@@ -12,7 +12,7 @@
 // Private Functions
 ///////////////////////////
 
-// Calculates shape data from top left position. Assumes descaled and snapped.
+// Calculates shape data from top left position on the vertex grid. Assumes descaled and snapped.
 Dictionary Terrain3DCollision::_get_shape_data(const Vector2i &p_position, const int p_size) {
 	IS_DATA_INIT_MESG("Terrain not initialized", Dictionary());
 	const Terrain3DData *data = _terrain->get_data();
@@ -54,7 +54,11 @@ Dictionary Terrain3DCollision::_get_shape_data(const Vector2i &p_position, const
 	// Non rotated shape for normal array index above
 	//Transform3D xform = Transform3D(Basis(), global_pos);
 	// Rotated shape Y=90 for -90 rotated array index
-	Transform3D xform = Transform3D(Basis(V3_UP, Math::PI * .5), v2iv3(p_position + V2I(p_size / 2)));
+	// Global position, scaled by vertex spacing
+	const real_t spacing = _terrain->get_vertex_spacing();
+	Transform3D xform = Transform3D(Basis(V3_UP, Math::PI * .5), V3_ZERO);
+	xform.scale(Vector3(spacing, 1.f, spacing));
+	xform.origin = data->vgrid_to_world(p_position + V2I(p_size / 2));
 	Dictionary shape_data;
 	shape_data["width"] = hshape_size;
 	shape_data["depth"] = hshape_size;
@@ -81,6 +85,14 @@ void Terrain3DCollision::_shape_set_transform(const int p_shape_id, const Transf
 		shape->set_transform(p_xform);
 	} else {
 		PS->body_set_shape_transform(_static_body_rid, p_shape_id, p_xform);
+	}
+}
+
+Transform3D Terrain3DCollision::_shape_get_transform(const int p_shape_id) const {
+	if (is_editor_mode()) {
+		return _shapes[p_shape_id]->get_transform();
+	} else {
+		return PS->body_get_shape_transform(_static_body_rid, p_shape_id);
 	}
 }
 
@@ -238,10 +250,12 @@ void Terrain3DCollision::update(const Vector2i &p_region_loc, const bool p_rebui
 	}
 	int time = Time::get_singleton()->get_ticks_usec();
 	real_t spacing = _terrain->get_vertex_spacing();
+	// All positions below are on the vertex grid, so are unaffected by origin shifting
+	const Vector3 origin_offset = v2iv3(_terrain->get_data()->get_origin_offset());
 
 	if (is_dynamic_mode()) {
 		// Snap descaled position to a _shape_size grid (eg. multiples of 16)
-		Vector2i snapped_pos = _snap_to_grid(_terrain->get_collision_target_position() / spacing);
+		Vector2i snapped_pos = _snap_to_grid(_terrain->get_collision_target_position() / spacing + origin_offset);
 		LOG(EXTREME, "Updating collision at ", snapped_pos);
 
 		// Return if target hasn't moved to next grid slot
@@ -284,7 +298,7 @@ void Terrain3DCollision::update(const Vector2i &p_region_loc, const bool p_rebui
 			}
 
 			// Descale global position of shape center
-			Vector3 shape_center = shape_global_pos / spacing;
+			Vector3 shape_center = shape_global_pos / spacing + origin_offset;
 			// Unique key: Top left corner of shape, snapped to grid
 			Vector2i shape_pos = _snap_to_grid(v3v2i(shape_center) - shape_offset);
 			if (v3v2i(shape_center).distance_squared_to(snapped_pos) <= radius_sqr) {
@@ -336,8 +350,7 @@ void Terrain3DCollision::update(const Vector2i &p_region_loc, const bool p_rebui
 			}
 			int shape_id = inactive_shape_ids.pop_back();
 			Transform3D xform = shape_data["xform"];
-			LOG(EXTREME, "grid[", i, ":", grid_loc, "] shape_pos : ", shape_pos, " act ", v3v2i(xform.origin) - shape_offset, " placing shape id ", shape_id);
-			xform.scale(Vector3(spacing, 1.f, spacing));
+			LOG(EXTREME, "grid[", i, ":", grid_loc, "] shape_pos : ", shape_pos, " act ", v3v2i(xform.origin), " placing shape id ", shape_id);
 			_shape_set_transform(shape_id, xform);
 			_shape_set_disabled(shape_id, false);
 			_shape_set_data(shape_id, shape_data);
@@ -363,13 +376,31 @@ void Terrain3DCollision::update(const Vector2i &p_region_loc, const bool p_rebui
 				continue;
 			}
 			Transform3D xform = shape_data["xform"];
-			xform.scale(Vector3(spacing, 1.f, spacing));
 			_shape_set_transform(i, xform);
 			_shape_set_disabled(i, false);
 			_shape_set_data(i, shape_data);
 		}
 	}
 	LOG(EXTREME, "Collision update time: ", Time::get_singleton()->get_ticks_usec() - time, " us");
+}
+
+// Moves existing shapes after the origin has shifted by p_vgrid_shift vertices, without rebuilding them
+void Terrain3DCollision::_shift_origin(const Vector2i &p_vgrid_shift) {
+	if (!_initialized) {
+		return;
+	}
+	const real_t spacing = _terrain->get_vertex_spacing();
+	const int shape_count = is_editor_mode() ? _shapes.size() : PS->body_get_shape_count(_static_body_rid);
+	for (int i = 0; i < shape_count; i++) {
+		Transform3D xform = _shape_get_transform(i);
+		if (xform.origin.x > 1e20f) {
+			continue; // Not placed yet
+		}
+		// Shapes are centered on a vertex. Round to it so repeated shifts don't accumulate error.
+		xform.origin.x = (Math::round(xform.origin.x / spacing) + real_t(p_vgrid_shift.x)) * spacing;
+		xform.origin.z = (Math::round(xform.origin.z / spacing) + real_t(p_vgrid_shift.y)) * spacing;
+		_shape_set_transform(i, xform);
+	}
 }
 
 void Terrain3DCollision::destroy() {

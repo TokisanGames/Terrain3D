@@ -211,12 +211,7 @@ void Terrain3DInstancer::_update_mmi_by_region(const Terrain3DRegion *p_region, 
 			_set_mmi_lod_ranges(mmi, ma, lod);
 
 			// Reposition MMI to region location
-			Transform3D t = Transform3D();
-			int region_size = p_region->get_region_size();
-			real_t vertex_spacing = _terrain->get_vertex_spacing();
-			t.origin.x += region_loc.x * region_size * vertex_spacing;
-			t.origin.z += region_loc.y * region_size * vertex_spacing;
-			RS->instance_set_transform(mmi, t);
+			RS->instance_set_transform(mmi, Transform3D(Basis(), _terrain->get_data()->region_to_world(region_loc)));
 
 			RID &mm = cell_mmi_dict[cell].second;
 			// Only recreate MultiMesh if modified/no existing (with override for shadow)
@@ -324,6 +319,25 @@ void Terrain3DInstancer::_set_mmi_lod_ranges(RID p_mmi, const Ref<Terrain3DMeshA
 		RS->instance_geometry_set_visibility_range(p_mmi, lod_begin, lod_end, begin_margin, end_margin, RenderingServer::VISIBILITY_RANGE_FADE_SELF);
 	} else {
 		RS->instance_geometry_set_visibility_range(p_mmi, lod_begin, lod_end, 0.f, 0.f, RenderingServer::VISIBILITY_RANGE_FADE_DISABLED);
+	}
+}
+
+// Moves all MMIs to their region's current global position. Instance transforms are stored relative
+// to their region, so MultiMeshes don't need to be rebuilt.
+void Terrain3DInstancer::_update_origin() {
+	IS_DATA_INIT(VOID);
+	const Terrain3DData *data = _terrain->get_data();
+	for (const KeyValue<Vector2i, MeshMMIDict> &region : _mmi_rids) {
+		const Transform3D t(Basis(), data->region_to_world(region.key));
+		for (const KeyValue<Vector2i, CellMMIDict> &mesh : region.value) {
+			for (const KeyValue<Vector2i, Pair<RID, RID>> &cell : mesh.value) {
+				const RID &mmi = cell.value.first;
+				if (mmi.is_valid()) {
+					RS->instance_set_transform(mmi, t);
+					RS->instance_teleport(mmi);
+				}
+			}
+		}
 	}
 }
 
@@ -883,7 +897,7 @@ void Terrain3DInstancer::remove_instances(const Vector3 &p_global_position, cons
 		if (mesh_types.size() == 0) {
 			continue;
 		}
-		Vector3 global_local_offset = Vector3(region_loc.x * region_size * vertex_spacing, 0.f, region_loc.y * region_size * vertex_spacing);
+		Vector3 global_local_offset = data->region_to_world(region_loc);
 		Vector2 localised_ring_center = Vector2(p_global_position.x - global_local_offset.x, p_global_position.z - global_local_offset.z);
 
 		for (const int mesh_id : mesh_ids) {
@@ -1040,9 +1054,7 @@ void Terrain3DInstancer::append_location(const Vector2i &p_region_loc, const int
 	if (region.is_null()) {
 		return;
 	}
-	int region_size = region->get_region_size();
-	real_t vertex_spacing = _terrain->get_vertex_spacing();
-	Vector2 global_local_offset = Vector2(p_region_loc.x * region_size * vertex_spacing, p_region_loc.y * region_size * vertex_spacing);
+	Vector2 global_local_offset = v3v2(_terrain->get_data()->region_to_world(p_region_loc));
 	TypedArray<Transform3D> localised_xforms;
 	for (Transform3D t : p_xforms) {
 		// Localise the transform to "region space"
@@ -1068,11 +1080,14 @@ void Terrain3DInstancer::append_region(const Ref<Terrain3DRegion> &p_region, con
 	_backup_region(p_region);
 
 	Dictionary cell_locations = p_region->get_instances()[p_mesh_id];
+	const Terrain3DData *data = _terrain->get_data();
+	const real_t vertex_spacing = _terrain->get_vertex_spacing();
 
 	for (int i = 0; i < p_xforms.size(); i++) {
 		Transform3D xform = p_xforms[i];
 		Color col = p_colors[i];
-		Vector2i cell = _get_cell(xform.origin);
+		// Transforms are in region space, so _get_cell() can't be used as it expects a global position
+		Vector2i cell = data->vgrid_to_pixelv(v3v2i((xform.origin / vertex_spacing).floor())) / CELL_SIZE;
 
 		// Get current instance arrays or create if none
 		Array triple = cell_locations[cell];
@@ -1150,7 +1165,7 @@ void Terrain3DInstancer::update_transforms(const AABB &p_aabb) {
 		if (mesh_types.size() == 0) {
 			continue;
 		}
-		Vector3 global_local_offset = Vector3(region_loc.x * region_size * vertex_spacing, 0.f, region_loc.y * region_size * vertex_spacing);
+		Vector3 global_local_offset = data->region_to_world(region_loc);
 
 		// For each mesh type in this region
 		for (const int &region_mesh_id : mesh_types) {
@@ -1232,8 +1247,7 @@ int Terrain3DInstancer::get_closest_mesh_id(const Vector3 &p_global_position) co
 		LOG(WARN, "No region found at position: ", p_global_position);
 		return -1; // No region found
 	}
-	int region_size = region->get_region_size();
-	Vector3 region_global_pos = v2iv3(region_loc) * real_t(region_size) * _terrain->get_vertex_spacing();
+	Vector3 region_global_pos = _terrain->get_data()->region_to_world(region_loc);
 	Vector2i cell = _get_cell(p_global_position);
 	Dictionary mesh_inst_dict = region->get_instances();
 	if (mesh_inst_dict.is_empty()) {
