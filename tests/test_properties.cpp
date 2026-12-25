@@ -149,6 +149,51 @@ void test_object(Object *p_object, const String &p_label) {
 	}
 }
 
+bool has_property(const Object *p_object, const String &p_name) {
+	const TypedArray<Dictionary> list = p_object->get_property_list();
+	for (int i = 0; i < list.size(); i++) {
+		if (String(Dictionary(list[i])["name"]) == p_name) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Shader parameters appear as properties of the material, and follow changes to the shader
+void test_shader_params(Terrain3D *p_terrain) {
+	if (DisplayServer::get_singleton()->get_name() == "headless") {
+		UtilityFunctions::print("  Skipped shader parameters, which need a compiled shader");
+		return;
+	}
+	Ref<Terrain3DMaterial> material = p_terrain->get_material();
+	Ref<Shader> shader;
+	shader.instantiate();
+	shader->set_code("shader_type spatial; uniform float test_a = 0.25; uniform vec3 _private;");
+	material->set_shader_override(shader);
+	material->set_shader_override_enabled(true);
+	EXPECT_TRUE(has_property(material.ptr(), "test_a"));
+	EXPECT_FALSE(has_property(material.ptr(), "_private"));
+	EXPECT_NEAR(material->get("test_a"), 0.25f, 1e-6);
+	material->set("test_a", 0.75f);
+	EXPECT_NEAR(material->get("test_a"), 0.75f, 1e-6);
+
+	// Editing the shader updates the list
+	shader->set_code("shader_type spatial; uniform float test_a = 0.25; uniform float test_b = 0.5;");
+	EXPECT_TRUE(has_property(material.ptr(), "test_b"));
+	EXPECT_NEAR(material->get("test_b"), 0.5f, 1e-6);
+	EXPECT_NEAR(material->get("test_a"), 0.75f, 1e-6);
+
+	// Changing the saved dictionary doesn't change the material
+	Dictionary saved = material->get("_shader_parameters");
+	EXPECT_TRUE(saved.has("test_a"));
+	saved["test_a"] = 0.1f;
+	EXPECT_NEAR(Dictionary(material->get("_shader_parameters"))["test_a"], 0.75f, 1e-6);
+
+	material->set_shader_override_enabled(false);
+	EXPECT_FALSE(has_property(material.ptr(), "test_a"));
+	material->set_shader_override(Ref<Shader>());
+}
+
 } // namespace
 
 void test_properties(Terrain3D *p_terrain) {
@@ -163,6 +208,8 @@ void test_properties(Terrain3D *p_terrain) {
 	Ref<Terrain3DMeshAsset> mesh;
 	mesh.instantiate();
 	test_object(mesh.ptr(), "Terrain3DMeshAsset");
+
+	test_shader_params(terrain);
 
 	// Values that once broke rendering are rejected or clamped
 	{
