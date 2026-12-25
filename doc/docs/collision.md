@@ -53,7 +53,7 @@ It is possible to cast a ray from any position and direction to detect the colli
 
 Sending the source point and ray direction to [Terrain3D.get_intersection()](../api/class_terrain3d.rst#class-terrain3d-method-get-intersection) will return the intersection point. This function has two modes:
 
-In raymarching mode it iterates over get_height() until an intersection is reached. This only works within regions, and is a bit heavy compared to the other mode.
+In raymarching mode it steps along the ray through the grid of vertices until an intersection is reached. This only works within regions, and is a bit heavy compared to the other mode.
 
 In GPU mode, it "looks" at the terrain using a camera and the GPU depth texture. This works outside of regions, even on the WorldNoise. However there are caveats. It returns values for the previous frame, so can only used continuously or used with `await`, and no more than once per frame.
 
