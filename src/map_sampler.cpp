@@ -5,6 +5,58 @@
 #include "logger.h"
 #include "terrain_3d.h"
 
+namespace {
+
+// Visits the squares of a grid that a ray crosses on XZ, in order
+struct GridWalk {
+	Vector2i loc; // Current square
+	double next_x, next_z; // Distance along the ray where it crosses into the next square on each axis
+	double delta_x, delta_z; // Distance between crossings
+	Vector2i step;
+
+	GridWalk(const double p_x, const double p_z, const double p_dir_x, const double p_dir_z, const double p_size, const double p_start) {
+		loc = Vector2i(int(std::floor((p_x + p_dir_x * p_start) / p_size)), int(std::floor((p_z + p_dir_z * p_start) / p_size)));
+		step = Vector2i(p_dir_x < 0. ? -1 : 1, p_dir_z < 0. ? -1 : 1);
+		delta_x = p_dir_x != 0. ? p_size / std::abs(p_dir_x) : double(INFINITY);
+		delta_z = p_dir_z != 0. ? p_size / std::abs(p_dir_z) : double(INFINITY);
+		next_x = p_dir_x != 0. ? ((loc.x + (p_dir_x > 0. ? 1 : 0)) * p_size - p_x) / p_dir_x : double(INFINITY);
+		next_z = p_dir_z != 0. ? ((loc.y + (p_dir_z > 0. ? 1 : 0)) * p_size - p_z) / p_dir_z : double(INFINITY);
+	}
+	double get_end() const { return MIN(next_x, next_z); }
+	void advance() {
+		if (next_x < next_z) {
+			loc.x += step.x;
+			next_x += delta_x;
+		} else {
+			loc.y += step.y;
+			next_z += delta_z;
+		}
+	}
+};
+
+// Returns the first s in 0 to p_end where a * s^2 + b * s + c crosses to 0 or below, or -1 if it doesn't
+double first_crossing(const double a, const double b, const double c, const double p_end) {
+	if (c <= 0.) {
+		return 0.;
+	}
+	double s = -1.;
+	if (std::abs(a) < 1e-12) {
+		s = b < 0. ? -c / b : -1.;
+	} else {
+		const double discriminant = b * b - 4. * a * c;
+		if (discriminant < 0.) {
+			return -1.;
+		}
+		const double q = -.5 * (b + (b < 0. ? -1. : 1.) * std::sqrt(discriminant));
+		const double s0 = q / a;
+		const double s1 = q != 0. ? c / q : -1.;
+		s = (s0 >= 0. && (s1 < 0. || s0 < s1)) ? s0 : s1;
+	}
+	return s <= p_end ? s : -1.;
+}
+
+} // namespace
+
 ///////////////////////////
 // Private Functions
 ///////////////////////////
@@ -158,6 +210,84 @@ real_t MapSampler::get_surface_height(const Vector3 &p_global_position) {
 		real_t ht11 = get_modified_height(v11);
 		return bilerp(ht00, ht01, ht10, ht11, Vector2(v00), Vector2(v11), v3v2(pos / step));
 	}
+}
+
+// Finds the first point where a ray meets the surface returned by get_surface_height(), passing through
+// holes and areas without regions. If it enters a region or leaves a hole below the surface, that is the
+// point returned. Returns false if there is none within p_max_distance. p_direction must be normalized.
+bool MapSampler::intersect_ray(const Vector3 &p_src_pos, const Vector3 &p_direction, const real_t p_max_distance, Vector3 &r_point) {
+	// Position and direction on the vertex grid, so vertices are 1 unit apart. Distances along the ray are
+	// in meters. Doubles keep the result precise over long distances.
+	const double spacing = _data->_vertex_spacing;
+	const Vector2i origin = _data->world_to_vgrid(V3_ZERO);
+	const double x = p_src_pos.x / spacing + origin.x;
+	const double z = p_src_pos.z / spacing + origin.y;
+	const double dir_x = p_direction.x / spacing;
+	const double dir_z = p_direction.z / spacing;
+	const double dir_y = p_direction.y;
+	const double max_distance = p_max_distance;
+	const double max_grid = 1e9; // Beyond this, grid locations don't fit in an integer
+	if (!(std::abs(x) + std::abs(dir_x) * max_distance < max_grid && std::abs(z) + std::abs(dir_z) * max_distance < max_grid)) {
+		return false;
+	}
+	if (!_blend_read) {
+		_read_blend();
+	}
+
+	// Step through regions, so areas without them are skipped at once
+	double region_start = 0.;
+	for (GridWalk region(x, z, dir_x, dir_z, _data->_region_size, 0.); region_start < max_distance; region.advance()) {
+		const double region_end = MIN(region.get_end(), max_distance);
+		const Terrain3DRegion *region_ptr = _data->get_region_ptr(region.loc);
+		if (!region_ptr || region_ptr->is_deleted()) {
+			region_start = MAX(region_start, region_end);
+			continue;
+		}
+		// Step through the squares between 4 vertices
+		double start = region_start;
+		for (GridWalk cell(x, z, dir_x, dir_z, 1., region_start); start < region_end; cell.advance()) {
+			const double end = MIN(cell.get_end(), region_end);
+			const double cell_start = start;
+			start = MAX(start, end);
+			const double y = p_src_pos.y + dir_y * cell_start;
+			const double length = start - cell_start;
+
+			// Skip if the ray passes above all vertices. Region blend moves heights towards ground level,
+			// so this covers modified heights without calculating them. False if a height is NAN.
+			const Vector2i v00 = cell.loc;
+			const Vector2i v10 = v00 + Vector2i(1, 0);
+			const Vector2i v01 = v00 + Vector2i(0, 1);
+			const Vector2i v11 = v00 + Vector2i(1, 1);
+			const double lowest = MIN(y, y + dir_y * length);
+			if ((!_blend || lowest > _ground_level) && lowest > get_height(v00) && lowest > get_height(v10) && lowest > get_height(v01) && lowest > get_height(v11)) {
+				continue;
+			}
+			const double h00 = get_modified_height(v00);
+			const double h10 = get_modified_height(v10);
+			const double h01 = get_modified_height(v01);
+			const double h11 = get_modified_height(v11);
+			if (std::isnan(h00 + h10 + h01 + h11)) {
+				continue; // Hole, or no region
+			}
+
+			// Heights are interpolated bilinearly, so the height of the ray above the surface is quadratic
+			const double u = x + dir_x * cell_start - v00.x;
+			const double v = z + dir_z * cell_start - v00.y;
+			const double hu = h10 - h00;
+			const double hv = h01 - h00;
+			const double huv = h11 - h10 - h01 + h00;
+			const double a = -huv * dir_x * dir_z;
+			const double b = dir_y - hu * dir_x - hv * dir_z - huv * (u * dir_z + v * dir_x);
+			const double c = y - (h00 + hu * u + hv * v + huv * u * v);
+			const double crossing = first_crossing(a, b, c, length);
+			if (crossing >= 0.) {
+				r_point = p_src_pos + p_direction * real_t(cell_start + crossing);
+				return true;
+			}
+		}
+		region_start = MAX(region_start, region_end);
+	}
+	return false;
 }
 
 Vector3 MapSampler::get_normal(const Vector3 &p_global_position) {

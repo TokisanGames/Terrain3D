@@ -979,16 +979,9 @@ Vector3 Terrain3D::get_intersection(const Vector3 &p_src_pos, const Vector3 &p_d
 		if (height > p_src_pos.y) { // False if Nan
 			return V3_MAX;
 		}
-		// Raymarch down the ray in small increments until we find the terrain height
-		Vector3 point = p_src_pos;
-		for (int i = 0; i < 4000; i++) {
-			height = sampler.get_surface_height(point);
-			if (point.y - height <= 0.f) { // Nan comparison is false, which continues loop
-				return point;
-			}
-			point += direction;
-		}
-		return V3_MAX;
+		// Search up to 4000 vertices away, or 4000m if they're less than 1m apart
+		Vector3 point;
+		return sampler.intersect_ray(p_src_pos, direction, 4000.f * MAX(_vertex_spacing, real_t(1.f)), point) ? point : V3_MAX;
 
 	} else {
 		// Get depth from perspective camera snapshot
