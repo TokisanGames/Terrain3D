@@ -80,6 +80,7 @@ void Terrain3D::_initialize() {
 		_initialized = true;
 		snap();
 	}
+
 	update_configuration_warnings();
 }
 
@@ -499,6 +500,28 @@ void Terrain3D::_generate_triangle_pair(MapSampler &p_sampler, PackedVector3Arra
 	}
 }
 
+// Called in e.g. extension init LEVEL_SCENE so the NavigationServer already exists.
+void Terrain3D::_navmesh_parse_init() {
+	ERR_FAIL_NULL(NavigationServer3D::get_singleton());
+	if (!_navmesh_source_geometry_parser.is_valid()) {
+		_navmesh_source_geometry_parsing_callback = callable_mp(this, &Terrain3D::navmesh_parse_source_geometry);
+		_navmesh_source_geometry_parser = NavigationServer3D::get_singleton()->source_geometry_parser_create();
+		NavigationServer3D::get_singleton()->source_geometry_parser_set_callback(_navmesh_source_geometry_parser, _navmesh_source_geometry_parsing_callback);
+	}
+}
+
+void Terrain3D::_navmesh_parse_destroy() {
+	NavigationServer3D *navigation_server = NavigationServer3D::get_singleton();
+
+	if (_navmesh_source_geometry_parser.is_valid()) {
+		if (navigation_server) {
+			navigation_server->free_rid(_navmesh_source_geometry_parser);
+		}
+		_navmesh_source_geometry_parser = RID();
+	}
+
+	_navmesh_source_geometry_parsing_callback = Callable();
+}
 ///////////////////////////
 // Public Functions
 ///////////////////////////
@@ -1102,6 +1125,49 @@ Ref<Mesh> Terrain3D::bake_mesh(const int p_lod, const Terrain3DData::HeightFilte
 	return result;
 }
 
+void Terrain3D::navmesh_parse_source_geometry(Ref<NavigationMesh> p_navigation_mesh, Ref<NavigationMeshSourceGeometryData3D> p_source_geometry_data, Node *p_node) {
+	Terrain3D *terrain3d = Object::cast_to<Terrain3D>(p_node);
+
+	if (terrain3d == nullptr || p_node != this) {
+		// This callback will be called for every single node that gets parsed by the navmesh baking process.
+		// So only handle anything if it is actually a node from this module / extension, else do nothing.
+		return;
+	}
+
+	// For legacy reason the NavigationMesh is the parse settings. Do NOT add or modify anything, read-only.
+	// Look at the more important parse settings what user intend to parse for navmesh baking.
+
+	const NavigationMesh::ParsedGeometryType parsed_geometry_type = p_navigation_mesh->get_parsed_geometry_type();
+	const uint32_t parsed_collision_mask = p_navigation_mesh->get_collision_mask();
+
+	if (parsed_geometry_type == NavigationMesh::PARSED_GEOMETRY_STATIC_COLLIDERS) {
+		if (!(terrain3d->get_collision_layer() & parsed_collision_mask)) {
+			return;
+		}
+	}
+
+	AABB baking_bounds = p_navigation_mesh->get_filter_baking_aabb();
+	if (baking_bounds.has_volume()) {
+		Vector3 baking_aabb_offset = p_navigation_mesh->get_filter_baking_aabb_offset();
+		baking_bounds.position += baking_aabb_offset;
+	}
+
+	PackedVector3Array source_geometry;
+
+	switch (_navigation_bake_mode) {
+		case NavigationBakeMode::NAVIGATION_PAINTED: {
+			source_geometry = terrain3d->generate_nav_mesh_source_geometry(baking_bounds, true);
+			break;
+		}
+		case NavigationBakeMode::NAVIGATION_FULL: {
+			source_geometry = terrain3d->generate_nav_mesh_source_geometry(baking_bounds, false);
+			break;
+		}
+	}
+	p_source_geometry_data->add_faces(source_geometry, Transform3D());
+	return;
+}
+
 /**
  * Generates source geometry faces for input to nav mesh baking. Geometry is only generated where there
  * are no holes and the terrain has been painted as navigable.
@@ -1188,6 +1254,7 @@ void Terrain3D::_notification(const int p_what) {
 				_assets = RLDR->load(_assets->get_path(), "", ResourceLoader::CACHE_MODE_IGNORE);
 			}
 			_initialize(); // Rebuild anything freed: meshes, collision, instancer
+			_navmesh_parse_init();
 			set_physics_process(true);
 			break;
 		}
@@ -1310,6 +1377,7 @@ void Terrain3D::_notification(const int p_what) {
 			_destroy_instancer();
 			_destroy_mouse_picking();
 			_destroy_displacement_buffer();
+			_navmesh_parse_destroy();
 			if (_assets.is_valid()) {
 				_assets->uninitialize();
 			}
@@ -1335,6 +1403,7 @@ void Terrain3D::_notification(const int p_what) {
 			_destroy_ocean_mesher(true);
 			_destroy_instancer();
 			_destroy_collision(true);
+			_navmesh_parse_destroy();
 			_assets.unref();
 			_material.unref();
 			memdelete_safely(_data);
@@ -1384,6 +1453,10 @@ void Terrain3D::_bind_methods() {
 	BIND_ENUM_CONSTANT(COMPRESS_ETC);
 	BIND_ENUM_CONSTANT(COMPRESS_ETC2);
 	BIND_ENUM_CONSTANT(COMPRESS_ASTC);
+
+	BIND_ENUM_CONSTANT(NAVIGATION_NONE);
+	BIND_ENUM_CONSTANT(NAVIGATION_PAINTED);
+	BIND_ENUM_CONSTANT(NAVIGATION_FULL);
 
 	ClassDB::bind_method(D_METHOD("get_version"), &Terrain3D::get_version);
 	ClassDB::bind_method(D_METHOD("set_debug_level", "level"), &Terrain3D::set_debug_level);
@@ -1496,6 +1569,10 @@ void Terrain3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_ocean_render_layers"), &Terrain3D::get_ocean_render_layers);
 	ClassDB::bind_method(D_METHOD("set_ocean_material", "material"), &Terrain3D::set_ocean_material);
 	ClassDB::bind_method(D_METHOD("get_ocean_material"), &Terrain3D::get_ocean_material);
+
+	// Navigation
+	ClassDB::bind_method(D_METHOD("set_navigation_bake_mode", "nv_mode"), &Terrain3D::set_navigation_bake_mode);
+	ClassDB::bind_method(D_METHOD("get_navigation_bake_mode"), &Terrain3D::get_navigation_bake_mode);
 
 	// Rendering
 	ClassDB::bind_method(D_METHOD("set_mouse_layer", "layer"), &Terrain3D::set_mouse_layer);
@@ -1626,6 +1703,9 @@ void Terrain3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "ocean_gi_mode", PROPERTY_HINT_ENUM, "Disabled,Static,Dynamic"), "set_ocean_gi_mode", "get_ocean_gi_mode");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "ocean_render_layers", PROPERTY_HINT_LAYERS_3D_RENDER), "set_ocean_render_layers", "get_ocean_render_layers");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "ocean_material", PROPERTY_HINT_RESOURCE_TYPE, "ShaderMaterial,BaseMaterial3D"), "set_ocean_material", "get_ocean_material");
+
+	ADD_GROUP("Navigation", "");
+	ADD_PROPERTY(PropertyInfo(Variant::INT, "navigation_bake_mode", PROPERTY_HINT_ENUM, "Disabled, Painted, Full"), "set_navigation_bake_mode", "get_navigation_bake_mode");
 
 	ADD_GROUP("Rendering", "");
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "mouse_layer", PROPERTY_HINT_RANGE, "21, 32"), "set_mouse_layer", "get_mouse_layer");
