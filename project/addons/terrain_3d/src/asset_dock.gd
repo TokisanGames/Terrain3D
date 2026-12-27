@@ -213,6 +213,15 @@ func _on_godot_window_entered() -> void:
 		plugin.godot_editor_window.grab_focus()
 	
 	
+# Selects one asset in the current list, eg. picked from the terrain. Clears the search so it's visible.
+func set_selected_by_asset_id(p_id: int) -> void:
+	if p_id >= current_list.asset_list.size():
+		return
+	current_list.selected_list = [ p_id ]
+	search_box.text = ""
+	_on_search_text_changed() # Updates the list entries and selection
+
+
 func _on_search_text_changed() -> void:
 	if plugin.debug:
 		print("Terrain3DAssetDock: _on_search_text_changed: ", search_box.text)
