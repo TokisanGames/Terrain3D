@@ -627,7 +627,7 @@
 			<param index="0" name="global_position" type="Vector3" />
 			<description>
 				Returns the descaled vertex grid for the given global position.
-				Calculates [code skip-lint]floor(global_position / vertex_spacing)[/code].
+				Calculates [code skip-lint]floor(global_position / vertex_spacing)[/code], with a small tolerance so the position of a vertex always returns that vertex, despite floating point rounding.
 			</description>
 		</method>
 	</methods>
