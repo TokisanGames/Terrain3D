@@ -50,8 +50,12 @@ private:
 	Dictionary _shader_code; // All loaded shader and INSERT code
 	bool _shader_override_enabled = false;
 	Ref<Shader> _shader_override; // User's shader we copy code from
-	mutable TypedArray<StringName> _active_params; // All public shader params in the current shader
-	mutable Dictionary _shader_params; // Public shader params saved to disk
+	TypedArray<StringName> _active_params; // All public shader params in the current shader
+	Vector<PropertyInfo> _param_properties; // Property list entries of _active_params and their groups
+	Dictionary _shader_params; // Public shader params saved to disk
+	// Guards the three above. They change only on the main thread, but Godot may read properties from others.
+	// Lock when writing, or when reading in functions Godot may call. Don't call other functions while locked.
+	mutable BinaryMutex _params_mutex;
 
 	RID _buffer_material;
 	Ref<Shader> _buffer_shader; // Active buffer shader
@@ -117,8 +121,10 @@ private:
 	String _inject_editor_code(const String &p_shader) const;
 	void _update_shader();
 	void _update_uniforms(const RID &p_material, const uint32_t p_update = UNIFORMS_ONLY);
+	void _refresh_shader_params();
+	bool _is_active_param(const StringName &p_name) const;
 	void _set_shader_parameters(const Dictionary &p_dict);
-	Dictionary _get_shader_parameters() const { return _shader_params; }
+	Dictionary _get_shader_parameters() const;
 
 public:
 	Terrain3DMaterial() {}
