@@ -177,6 +177,13 @@ void test_properties(Terrain3D *p_terrain) {
 	material->set_texture_filtering(Terrain3DMaterial::TextureFiltering(-1));
 	EXPECT_EQ(int(material->get_texture_filtering()), int(Terrain3DMaterial::LINEAR_ANISOTROPIC));
 
+	// Materials don't share settings, so freeing a duplicate or a temporary from a reload doesn't clear them
+	material->set_shader_param("noise1_scale", .5f);
+	Ref<Terrain3DMaterial> duplicate = material->duplicate();
+	EXPECT_EQ(float(Dictionary(duplicate->get("_shader_parameters")).get("noise1_scale", 0.f)), .5f);
+	duplicate.unref();
+	EXPECT_EQ(float(Dictionary(material->get("_shader_parameters")).get("noise1_scale", 0.f)), .5f);
+
 	// The terrain still works after all of that
 	EXPECT_EQ(terrain->get_data()->get_height(Vector3(5.f, 0.f, 5.f)), test_height(Vector2i(5, 5)));
 	free_test_terrain(terrain);
