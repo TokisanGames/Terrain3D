@@ -10,14 +10,14 @@ R"(
 		vec3 __grid_color = vec3(.05);
 		float __line_thickness = 0.01 * sqrt(-VERTEX.z) * _vertex_density;
 		vec3 __pixel_pos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * _vertex_density;
-		vec2 __p = __pixel_pos.xz;
+		vec2 __p = __pixel_pos.xz + _origin_offset;
 		// Instancer Grid
 		#define CELL_SIZE 32.0
 		vec2 __g = abs(fract((__p + CELL_SIZE * 0.5) / CELL_SIZE) - 0.5) * CELL_SIZE;
 		float __grid_d = min(__g.x, __g.y);
 		float __grid_mask = 1.0 - smoothstep(__line_thickness - fwidth(__grid_d), __line_thickness + fwidth(__grid_d), __grid_d);
 		// Clip Grid outside regions
-		__grid_mask *= float(clamp(get_index_coord(__pixel_pos.xz - 0.5).z + 1, 0, 1));
+		__grid_mask *= float(clamp(get_index_coord(__p - 0.5).z + 1, 0, 1));
 		ALBEDO = mix(ALBEDO, __grid_mask * __grid_color, __grid_mask);
 	}
 

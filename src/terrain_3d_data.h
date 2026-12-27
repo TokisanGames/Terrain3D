@@ -40,6 +40,9 @@ private:
 	int _region_size = 0; // Set by Terrain3D::set_region_size
 	Vector2i _region_sizev = V2I(_region_size);
 	real_t _vertex_spacing = 1.f; // Set by Terrain3D::set_vertex_spacing
+	// Vertex grid position in the data of the world origin. Set by Terrain3D::shift_origin
+	// vgrid = floor(global_position / _vertex_spacing) + _origin_offset
+	Vector2i _origin_offset = V2I_ZERO;
 
 	AABB _edited_area;
 	Vector2 _master_height_range = V2_ZERO;
@@ -116,6 +119,9 @@ public:
 	void change_region_size(int region_size);
 
 	Vector2i world_to_vgrid(const Vector3 &p_global_position) const;
+	Vector3 vgrid_to_world(const Vector2i &p_vgrid) const;
+	Vector3 region_to_world(const Vector2i &p_region_loc) const { return vgrid_to_world(p_region_loc * _region_size); }
+	Vector2i get_origin_offset() const { return _origin_offset; }
 	Vector2i vgrid_to_pixelv(const Vector2i &p_vgrid) const;
 	Vector2i world_to_pixelv(const Vector3 &p_global_position) const;
 	Vector2i get_region_location(const Vector3 &p_global_position) const;
@@ -296,7 +302,14 @@ inline Ref<Terrain3DRegion> Terrain3DData::get_regionp(const Vector3 &p_global_p
 // Descale and floor global position to vertex grid
 inline Vector2i Terrain3DData::world_to_vgrid(const Vector3 &p_global_position) const {
 	return Vector2i(Math::floor(p_global_position.x / _vertex_spacing),
-			Math::floor(p_global_position.z / _vertex_spacing));
+				   Math::floor(p_global_position.z / _vertex_spacing)) +
+			_origin_offset;
+}
+
+// Returns the global position of a vertex, with Y = 0. The offset is removed as integers first, so
+// vertices near the world origin keep full precision, however far they are from the data origin.
+inline Vector3 Terrain3DData::vgrid_to_world(const Vector2i &p_vgrid) const {
+	return v2iv3(p_vgrid - _origin_offset) * _vertex_spacing;
 }
 
 inline Vector2i Terrain3DData::vgrid_to_pixelv(const Vector2i &p_vgrid) const {

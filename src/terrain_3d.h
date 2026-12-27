@@ -74,6 +74,7 @@ private:
 	int _tessellation_level = 0;
 	int _mesh_size = 48;
 	real_t _vertex_spacing = 1.0f;
+	Vector2i _origin_offset = V2I_ZERO; // Vertex grid position of the world origin. See shift_origin()
 	real_t _cull_margin = 0.0f;
 	RenderingServer::ShadowCastingSetting _cast_shadows = RenderingServer::SHADOW_CASTING_SETTING_ON;
 	GeometryInstance3D::GIMode _gi_mode = GeometryInstance3D::GI_MODE_STATIC;
@@ -120,6 +121,7 @@ private:
 	void _setup_terrain_mesher();
 	void _update_mesher_aabbs() { _terrain_mesher ? _terrain_mesher->update_aabbs() : void(); }
 	void _destroy_terrain_mesher(const bool p_final = false);
+	void _update_ocean_origin();
 	void _setup_ocean_mesher();
 	void _update_ocean_aabbs() { _ocean_mesher ? _ocean_mesher->update_aabbs() : void(); }
 	void _destroy_ocean_mesher(const bool p_final = false);
@@ -194,6 +196,9 @@ public:
 	void set_light_target(Node3D *p_node);
 	Node3D *get_light_target() const { return _light_target.ptr(); }
 	void snap();
+	Vector3 shift_origin(const Vector3 &p_shift);
+	Vector3 get_origin_shift() const;
+	Vector2i get_origin_offset() const { return _origin_offset; }
 
 	// Collision Aliases
 	void set_collision_mode(const CollisionMode p_mode) { _collision ? _collision->set_mode(p_mode) : void(); }

@@ -270,58 +270,15 @@ void Terrain3DMesher::_clear_mesh_types() {
 	return;
 }
 
-///////////////////////////
-// Public Functions
-///////////////////////////
-
-void Terrain3DMesher::initialize(Terrain3D *p_terrain, const int p_mesh_size, const int p_lods, const int p_tessellation_level,
-		const real_t p_vertex_spacing, const RID &p_material, const uint32_t p_render_layers) {
-	if (p_terrain) {
-		_terrain = p_terrain;
-	} else {
-		return;
-	}
-	if (!_terrain->is_inside_world()) {
-		LOG(DEBUG, "Terrain3D's world3D is null");
-		return;
-	}
-
-	LOG(INFO, "Initializing GeoMesh");
-	_scenario = _terrain->get_world_3d()->get_scenario();
-	_material = p_material;
-	_lods = p_lods;
-	_tessellation_level = p_tessellation_level;
-	_mesh_size = p_mesh_size;
-	_vertex_spacing = p_vertex_spacing;
-	_render_layers = p_render_layers;
-	_generate_clipmap();
-	update();
-	update_aabbs();
-	reset_target_position();
-	snap();
-}
-
-void Terrain3DMesher::destroy() {
-	LOG(INFO, "Destroying clipmap");
-	_clear_clipmap();
-	_clear_mesh_types();
-	_tile_pos_lod_0.clear();
-	_trim_a_pos.clear();
-	_trim_b_pos.clear();
-	_edge_pos.clear();
-	_fill_a_pos.clear();
-	_fill_b_pos.clear();
-}
-
-void Terrain3DMesher::snap() {
-	IS_INIT(VOID);
+// Recenters the clipmap on p_target_pos
+void Terrain3DMesher::_snap_to(const Vector3 &p_target_pos) {
 	// Always update target position in shader
-	Vector3 target_pos = _terrain->get_clipmap_target_position();
+	_target_position = p_target_pos;
 	if (_material.is_valid()) {
-		RS->material_set_param(_material, "_target_pos", target_pos);
+		RS->material_set_param(_material, "_target_pos", p_target_pos);
 	}
 	// If clipmap target hasn't moved enough, skip
-	Vector2 target_pos_2d = v3v2(target_pos);
+	Vector2 target_pos_2d = v3v2(p_target_pos);
 	real_t tessellation_density = 1.f / pow(2.f, _tessellation_level);
 	real_t vertex_spacing = _vertex_spacing * tessellation_density;
 	if (MAX(std::abs(_last_target_position.x - target_pos_2d.x), std::abs(_last_target_position.y - target_pos_2d.y)) < vertex_spacing) {
@@ -330,7 +287,7 @@ void Terrain3DMesher::snap() {
 
 	// Recenter terrain on the target
 	_last_target_position = target_pos_2d;
-	Vector3 snapped_pos = (target_pos / vertex_spacing).floor() * vertex_spacing;
+	Vector3 snapped_pos = (p_target_pos / vertex_spacing).floor() * vertex_spacing;
 	Vector3 pos = V3_ZERO;
 	for (int lod = 0; lod < _clipmap_rids.size(); ++lod) {
 		real_t snap_step = pow(2.f, lod + 1.f) * vertex_spacing;
@@ -399,6 +356,65 @@ void Terrain3DMesher::snap() {
 		}
 	}
 	return;
+}
+
+///////////////////////////
+// Public Functions
+///////////////////////////
+
+void Terrain3DMesher::initialize(Terrain3D *p_terrain, const int p_mesh_size, const int p_lods, const int p_tessellation_level,
+		const real_t p_vertex_spacing, const RID &p_material, const uint32_t p_render_layers) {
+	if (p_terrain) {
+		_terrain = p_terrain;
+	} else {
+		return;
+	}
+	if (!_terrain->is_inside_world()) {
+		LOG(DEBUG, "Terrain3D's world3D is null");
+		return;
+	}
+
+	LOG(INFO, "Initializing GeoMesh");
+	_scenario = _terrain->get_world_3d()->get_scenario();
+	_material = p_material;
+	_lods = p_lods;
+	_tessellation_level = p_tessellation_level;
+	_mesh_size = p_mesh_size;
+	_vertex_spacing = p_vertex_spacing;
+	_render_layers = p_render_layers;
+	_generate_clipmap();
+	update();
+	update_aabbs();
+	reset_target_position();
+	snap();
+}
+
+void Terrain3DMesher::destroy() {
+	LOG(INFO, "Destroying clipmap");
+	_clear_clipmap();
+	_clear_mesh_types();
+	_tile_pos_lod_0.clear();
+	_trim_a_pos.clear();
+	_trim_b_pos.clear();
+	_edge_pos.clear();
+	_fill_a_pos.clear();
+	_fill_b_pos.clear();
+}
+
+void Terrain3DMesher::snap() {
+	IS_INIT(VOID);
+	_snap_to(_terrain->get_clipmap_target_position());
+}
+
+// Moves the clipmap with the terrain. The last target position is moved rather than reading the target
+// again, so it doesn't matter if the user moves the target before or after shifting the origin.
+void Terrain3DMesher::shift_origin(const Vector3 &p_shift) {
+	IS_INIT(VOID);
+	if (_last_target_position == V2_MAX) {
+		return; // Not placed yet. The next snap() will do so
+	}
+	reset_target_position();
+	_snap_to(_target_position + p_shift);
 }
 
 // Iterates over every instance of every mesh and updates all properties.

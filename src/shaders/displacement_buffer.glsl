@@ -44,6 +44,7 @@ uniform float _vertex_density = 1.0; // = 1./_vertex_spacing
 uniform float _region_size = 1024.0;
 uniform float _region_texel_size = 0.0009765625; // = 1./region_size
 uniform int _region_map_size = 32;
+uniform vec2 _origin_offset = vec2(0.); // Vertices from data origin to world origin. See Terrain3D.shift_origin()
 uniform int _region_map[1024];
 //INSERT: MAX_REGIONS_64
 //INSERT: MAX_REGIONS_128
@@ -245,7 +246,7 @@ void fragment() {
 	float scale = floor(UV.x * (_tessellation_level));
 	float p_scale = pow(2.0, scale);
 	vec2 uv = (vec2(fract(UV.x * _tessellation_level), UV.y) - 0.5) * (_mesh_size * 2.0) / p_scale;
-	uv += round(_target_pos.xz * _vertex_density * p_scale) / p_scale;
+	uv += round(_target_pos.xz * _vertex_density * p_scale) / p_scale + _origin_offset;
 	vec2 uv2 = uv * _region_texel_size;
 
 	// Lookup offsets, ID and blend weight

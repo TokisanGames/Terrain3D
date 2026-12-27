@@ -54,6 +54,7 @@ uniform float _vertex_density = 1.0; // = 1./_vertex_spacing
 uniform float _region_size = 1024.0;
 uniform float _region_texel_size = 0.0009765625; // = 1./region_size
 uniform int _region_map_size = 32;
+uniform vec2 _origin_offset = vec2(0.); // Vertices from data origin to world origin. See Terrain3D.shift_origin()
 uniform int _region_map[1024];
 //INSERT: MAX_REGIONS_64
 //INSERT: MAX_REGIONS_128
@@ -206,12 +207,12 @@ void vertex() {
 			round(mod(v_vertex.x * inv_scale, 4.0)) * 0.25))) :
 		// Symmetric shift
 		vertex_fract * round((fract(v_vertex.xz * 0.25 * inv_scale) - 0.5) * 4.0);
-	vec2 start_pos = v_vertex.xz * _vertex_density;
-	vec2 end_pos = (v_vertex.xz - shift * scale) * _vertex_density;
+	vec2 start_pos = v_vertex.xz * _vertex_density + _origin_offset;
+	vec2 end_pos = (v_vertex.xz - shift * scale) * _vertex_density + _origin_offset;
 	v_vertex.xz -= shift * scale * vertex_lerp;
 
 	// UV coordinates in region space. 0-1 covers 1 region, 1-2 is the next region, etc.
-	UV = v_vertex.xz * _vertex_density;
+	UV = v_vertex.xz * _vertex_density + _origin_offset;
 
 	// UV coordinates in region space + texel offset. Values are 0 to 1 within regions
 	UV2 = fma(UV, vec2(_region_texel_size), vec2(0.5 * _region_texel_size));
@@ -274,7 +275,9 @@ void accumulate_material(vec3 base_ddx, vec3 base_ddy, const mat3 TNB, const flo
 			float h, inout material mat) {
 
 	// Applying scaling before projection reduces the number of multiplys ops required.
+	// Textures are placed relative to the data, so they don't move when the origin is shifted.
 	vec3 i_vertex = v_vertex;
+	i_vertex.xz += _origin_offset * _vertex_spacing;
 
 	// Control map scale
 	float control_scale = DECODE_SCALE(control);

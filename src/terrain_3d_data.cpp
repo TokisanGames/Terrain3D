@@ -116,6 +116,7 @@ void Terrain3DData::initialize(Terrain3D *p_terrain) {
 	_terrain = p_terrain;
 	_region_map.resize(REGION_MAP_SIZE * REGION_MAP_SIZE);
 	_vertex_spacing = _terrain->get_vertex_spacing();
+	_origin_offset = _terrain->get_origin_offset();
 	_region_size = _terrain->get_region_size();
 	_region_sizev = V2I(_region_size);
 	if (!prev_initialized && !_terrain->get_data_directory().is_empty()) {
@@ -1373,6 +1374,8 @@ void Terrain3DData::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("change_region_size", "region_size"), &Terrain3DData::change_region_size);
 
 	ClassDB::bind_method(D_METHOD("world_to_vgrid", "global_position"), &Terrain3DData::world_to_vgrid);
+	ClassDB::bind_method(D_METHOD("vgrid_to_world", "vgrid"), &Terrain3DData::vgrid_to_world);
+	ClassDB::bind_method(D_METHOD("get_origin_offset"), &Terrain3DData::get_origin_offset);
 	ClassDB::bind_method(D_METHOD("vgrid_to_pixelv", "vgrid"), &Terrain3DData::vgrid_to_pixelv);
 	ClassDB::bind_method(D_METHOD("world_to_pixelv", "global_position"), &Terrain3DData::world_to_pixelv);
 

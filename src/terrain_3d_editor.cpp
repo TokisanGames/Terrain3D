@@ -17,9 +17,9 @@
 void Terrain3DEditor::_send_region_aabb(const Vector2i &p_region_loc, const Vector2 &p_height_range) {
 	Terrain3D::RegionSize region_size = _terrain->get_region_size();
 	AABB edited_area;
-	edited_area.position = Vector3(p_region_loc.x * region_size, p_height_range.x, p_region_loc.y * region_size);
+	edited_area.position = _terrain->get_data()->region_to_world(p_region_loc);
+	edited_area.position.y = p_height_range.x * _terrain->get_vertex_spacing();
 	edited_area.size = Vector3(region_size, p_height_range.y - p_height_range.x, region_size);
-	edited_area.position *= _terrain->get_vertex_spacing();
 	edited_area.size *= _terrain->get_vertex_spacing();
 	_terrain->get_data()->add_edited_area(edited_area);
 }

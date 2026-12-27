@@ -189,6 +189,14 @@ void Terrain3D::_destroy_terrain_mesher(const bool p_final) {
 	}
 }
 
+// Keeps waves in place when the origin is shifted
+void Terrain3D::_update_ocean_origin() {
+	ShaderMaterial *ocean_shader_mat = Object::cast_to<ShaderMaterial>(_ocean_material.ptr());
+	if (ocean_shader_mat) {
+		ocean_shader_mat->set_shader_parameter("_origin_position", Vector2(_origin_offset) * _vertex_spacing);
+	}
+}
+
 void Terrain3D::_setup_ocean_mesher() {
 	if (_ocean_enabled) {
 		if (!_ocean_mesher) {
@@ -201,6 +209,7 @@ void Terrain3D::_setup_ocean_mesher() {
 			ShaderMaterial *ocean_shader_mat = Object::cast_to<ShaderMaterial>(_ocean_material.ptr());
 			if (ocean_shader_mat) {
 				ocean_shader_mat->set_shader_parameter("_mesh_size", _ocean_mesh_size);
+				_update_ocean_origin();
 				ocean_shader_mat->set_shader_parameter("_vertex_spacing", _ocean_vertex_spacing);
 				ocean_shader_mat->set_shader_parameter("_vertex_density", 1.0f / _ocean_vertex_spacing);
 				ocean_shader_mat->set_shader_parameter("_subdiv", pow(2.f, real_t(_ocean_tessellation_level)));
@@ -384,10 +393,10 @@ void Terrain3D::_generate_triangles(PackedVector3Array &p_vertices, PackedVector
 	} else {
 		// Bake within an AABB
 		const real_t vs = _vertex_spacing;
-		const int32_t start_x = int32_t(Math::ceil(p_global_aabb.position.x / vs));
-		const int32_t start_z = int32_t(Math::ceil(p_global_aabb.position.z / vs));
-		const int32_t end_x = int32_t(Math::floor(p_global_aabb.get_end().x / vs)) + 1;
-		const int32_t end_z = int32_t(Math::floor(p_global_aabb.get_end().z / vs)) + 1;
+		const int32_t start_x = int32_t(Math::ceil(p_global_aabb.position.x / vs)) + _origin_offset.x;
+		const int32_t start_z = int32_t(Math::ceil(p_global_aabb.position.z / vs)) + _origin_offset.y;
+		const int32_t end_x = int32_t(Math::floor(p_global_aabb.get_end().x / vs)) + 1 + _origin_offset.x;
+		const int32_t end_z = int32_t(Math::floor(p_global_aabb.get_end().z / vs)) + 1 + _origin_offset.y;
 
 		for (int32_t z = start_z; z < end_z; ++z) {
 			for (int32_t x = start_x; x < end_x; ++x) {
@@ -469,11 +478,10 @@ void Terrain3D::_generate_triangle_pair(MapSampler &p_sampler, PackedVector3Arra
 	bool nav3 = (valid3 && is_nav(ctrl3)) || (nan3 && nav1);
 	bool nav4 = (valid4 && is_nav(ctrl4)) || (nan4 && nav1);
 
-	const real_t vs = _vertex_spacing;
-	Vector3 v1(v1g.x * vs, h1, v1g.y * vs);
-	Vector3 v2(v2g.x * vs, h2, v2g.y * vs);
-	Vector3 v3(v3g.x * vs, h3, v3g.y * vs);
-	Vector3 v4(v4g.x * vs, h4, v4g.y * vs);
+	const Vector3 v1 = _data->vgrid_to_world(v1g) + Vector3(0.f, h1, 0.f);
+	const Vector3 v2 = _data->vgrid_to_world(v2g) + Vector3(0.f, h2, 0.f);
+	const Vector3 v3 = _data->vgrid_to_world(v3g) + Vector3(0.f, h3, 0.f);
+	const Vector3 v4 = _data->vgrid_to_world(v4g) + Vector3(0.f, h4, 0.f);
 
 	//Bottom 143 triangle
 	if (!(hole1 || hole4 || hole3) && (!p_require_nav || (nav1 && nav4 && nav3))) {
@@ -649,7 +657,7 @@ void Terrain3D::update_region_labels() {
 			label->set_visibility_range_end_margin(_label_distance / 10.f);
 			label->set_visibility_range_fade_mode(GeometryInstance3D::VISIBILITY_RANGE_FADE_SELF);
 			_label_parent->add_child(label, true);
-			Vector3 pos = Vector3(real_t(region_loc.x) + .5f, 0.f, real_t(region_loc.y) + .5f) * _region_size * _vertex_spacing;
+			Vector3 pos = _data->vgrid_to_world(region_loc * _region_size + V2I(_region_size / 2));
 			real_t height = _data->get_surface_height(pos);
 			pos.y = (std::isnan(height)) ? 0.f : height;
 			label->set_position(pos);
@@ -742,6 +750,81 @@ void Terrain3D::snap() {
 	if (_tessellation_level > 0) {
 		_last_buffer_position = V2_MAX;
 	}
+}
+
+/**
+ * Moves the whole terrain by p_shift, for games that keep the player near the world origin to avoid
+ * floating point precision loss in large worlds. Region data, locations, and files don't change. Only
+ * the conversion between global positions and the vertex grid does, so it's fast on any size of terrain.
+ *
+ * p_shift is rounded to the nearest whole region on X and Z. Y is ignored.
+ * Returns the shift applied, which the caller should add to the position of everything else.
+ */
+Vector3 Terrain3D::shift_origin(const Vector3 &p_shift) {
+	if (IS_EDITOR) {
+		LOG(ERROR, "The origin can only be shifted in a running game");
+		return V3_ZERO;
+	}
+	if (!_initialized || !_data) {
+		LOG(ERROR, "Terrain isn't initialized");
+		return V3_ZERO;
+	}
+	const Vector2 regions = v3v2(p_shift) / (real_t(_region_size) * _vertex_spacing);
+	// Limit so vertex grid positions can't overflow an integer. Also rejects NAN and INF
+	if (!(MAX(std::abs(regions.x), std::abs(regions.y)) * real_t(_region_size) < 1e9f)) {
+		LOG(ERROR, "Invalid origin shift: ", p_shift);
+		return V3_ZERO;
+	}
+	const Vector2i vgrid_shift = Vector2i(regions.round()) * int(_region_size);
+	if (vgrid_shift == V2I_ZERO) {
+		return V3_ZERO;
+	}
+	const Vector2i new_offset = _origin_offset - vgrid_shift;
+	if (MAX(std::abs(new_offset.x), std::abs(new_offset.y)) > 1000000000) {
+		LOG(ERROR, "Origin shift is too far from the terrain: ", p_shift);
+		return V3_ZERO;
+	}
+	const Vector3 shift = v2iv3(vgrid_shift) * _vertex_spacing;
+	LOG(INFO, "Shifting origin by ", shift);
+	_origin_offset = new_offset;
+	_data->_origin_offset = new_offset;
+
+	if (_material.is_valid()) {
+		const Vector2 offset = Vector2(_origin_offset);
+		RS->material_set_param(_material->get_material_rid(), "_origin_offset", offset);
+		if (_material->get_buffer_material_rid().is_valid()) {
+			RS->material_set_param(_material->get_buffer_material_rid(), "_origin_offset", offset);
+			if (_last_buffer_position != V2_MAX) {
+				_last_buffer_position += v3v2(shift);
+				RS->material_set_param(_material->get_buffer_material_rid(), "_target_pos", v2v3(_last_buffer_position));
+				if (_d_buffer_vp) {
+					_d_buffer_vp->set_update_mode(SubViewport::UPDATE_ONCE);
+				}
+			}
+		}
+	}
+	if (_terrain_mesher) {
+		_terrain_mesher->shift_origin(shift);
+	}
+	if (_ocean_enabled && _ocean_mesher) {
+		_ocean_mesher->shift_origin(shift);
+	}
+	_update_ocean_origin();
+	if (_collision) {
+		_collision->_shift_origin(vgrid_shift);
+	}
+	if (_instancer) {
+		_instancer->_update_origin();
+	}
+	update_region_labels();
+	LOG(DEBUG, "Emitting origin_shifted");
+	emit_signal("origin_shifted", shift);
+	return shift;
+}
+
+// Returns the sum of all shifts, or the global position of the data origin
+Vector3 Terrain3D::get_origin_shift() const {
+	return v2iv3(-_origin_offset) * _vertex_spacing;
 }
 
 void Terrain3D::set_material(const Ref<Terrain3DMaterial> &p_material) {
@@ -1430,6 +1513,8 @@ void Terrain3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_light_target", "node"), &Terrain3D::set_light_target);
 	ClassDB::bind_method(D_METHOD("get_light_target"), &Terrain3D::get_light_target);
 	ClassDB::bind_method(D_METHOD("snap"), &Terrain3D::snap);
+	ClassDB::bind_method(D_METHOD("shift_origin", "shift"), &Terrain3D::shift_origin);
+	ClassDB::bind_method(D_METHOD("get_origin_shift"), &Terrain3D::get_origin_shift);
 
 	// Collision
 	ClassDB::bind_method(D_METHOD("set_collision_mode", "mode"), &Terrain3D::set_collision_mode);
@@ -1662,5 +1747,6 @@ void Terrain3D::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "show_texture_ao"), "set_show_texture_ao", "get_show_texture_ao");
 
 	ADD_SIGNAL(MethodInfo("material_changed"));
+	ADD_SIGNAL(MethodInfo("origin_shifted", PropertyInfo(Variant::VECTOR3, "shift")));
 	ADD_SIGNAL(MethodInfo("assets_changed"));
 }
