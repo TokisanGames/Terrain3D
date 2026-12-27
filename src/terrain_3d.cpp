@@ -548,7 +548,11 @@ void Terrain3D::set_data_directory(String p_dir) {
 }
 
 void Terrain3D::set_assets(const Ref<Terrain3DAssets> &p_assets) {
+	const Ref<Terrain3DAssets> old = _assets;
 	SET_IF_DIFF(_assets, p_assets);
+	if (old.is_valid()) {
+		old->uninitialize(this);
+	}
 	LOG(INFO, "Setting asset list");
 	_initialized = false;
 	_initialize();
@@ -745,7 +749,11 @@ void Terrain3D::snap() {
 }
 
 void Terrain3D::set_material(const Ref<Terrain3DMaterial> &p_material) {
+	const Ref<Terrain3DMaterial> old = _material;
 	SET_IF_DIFF(_material, p_material);
+	if (old.is_valid()) {
+		old->uninitialize(this);
+	}
 	LOG(INFO, "Setting material");
 	_initialized = false;
 	_initialize();
@@ -1311,10 +1319,10 @@ void Terrain3D::_notification(const int p_what) {
 			_destroy_mouse_picking();
 			_destroy_displacement_buffer();
 			if (_assets.is_valid()) {
-				_assets->uninitialize();
+				_assets->uninitialize(this);
 			}
 			if (_material.is_valid()) {
-				_material->uninitialize();
+				_material->uninitialize(this);
 			}
 			_initialized = false;
 			break;
@@ -1335,6 +1343,13 @@ void Terrain3D::_notification(const int p_what) {
 			_destroy_ocean_mesher(true);
 			_destroy_instancer();
 			_destroy_collision(true);
+			// Freeing directly sends this before EXIT_TREE, so clear their pointers to this terrain here too
+			if (_assets.is_valid()) {
+				_assets->uninitialize(this);
+			}
+			if (_material.is_valid()) {
+				_material->uninitialize(this);
+			}
 			_assets.unref();
 			_material.unref();
 			memdelete_safely(_data);
