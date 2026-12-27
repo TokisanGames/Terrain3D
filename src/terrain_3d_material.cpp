@@ -804,7 +804,8 @@ void Terrain3DMaterial::_update_uniforms(const RID &p_material, const uint32_t p
 }
 
 void Terrain3DMaterial::_set_shader_parameters(const Dictionary &p_dict) {
-	SET_IF_DIFF(_shader_params, p_dict);
+	// Copy it, as Godot passes the dictionary of a temporary material on reload, which clears it when freed
+	_shader_params = p_dict.duplicate();
 	LOG(INFO, "Setting shader params dictionary: ", p_dict.size());
 }
 
