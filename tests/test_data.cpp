@@ -38,6 +38,44 @@ void test_coordinates(Terrain3DData *p_data) {
 	EXPECT_FALSE(p_data->has_regionp(Vector3(NAN, 0.f, NAN)));
 }
 
+// Vertex positions must map to their own vertex with any spacing, including those that aren't exact in binary
+void test_fractional_spacing(Terrain3D *p_terrain) {
+	for (const double spacing : { 0.3, 0.7, 1.1, 3.3 }) {
+		Terrain3D *terrain = create_test_terrain(p_terrain, 64, spacing);
+		Terrain3DData *data = terrain->get_data();
+		int wrong_vertex = 0;
+		int wrong_between = 0;
+		for (int i = -32768; i < 32768; i++) {
+			// Scripts multiply in double precision, C++ in real_t
+			const Vector3 script_pos(i * spacing, 0.f, -i * spacing);
+			const Vector3 cpp_pos(i * terrain->get_vertex_spacing(), 0.f, -i * terrain->get_vertex_spacing());
+			wrong_vertex += data->world_to_vgrid(script_pos) != Vector2i(i, -i);
+			wrong_vertex += data->world_to_vgrid(cpp_pos) != Vector2i(i, -i);
+			const Vector3 between_pos((i + 0.1) * spacing, 0.f, (i + 0.9) * spacing);
+			wrong_between += data->world_to_vgrid(between_pos) != V2I(i);
+		}
+		EXPECT_EQ(wrong_vertex, 0);
+		EXPECT_EQ(wrong_between, 0);
+
+		// Setting every vertex by position leaves none out, and each reads back its own height
+		Ref<Image> map = data->add_region_blank(V2I_ZERO, false)->get_height_map();
+		for (int z = 0; z < 64; z++) {
+			for (int x = 0; x < 64; x++) {
+				data->set_height(Vector3(x * spacing, 0.f, z * spacing), test_height(Vector2i(x, z)));
+			}
+		}
+		int wrong_height = 0;
+		for (int z = 0; z < 64; z++) {
+			for (int x = 0; x < 64; x++) {
+				wrong_height += map->get_pixel(x, z).r != float(test_height(Vector2i(x, z)));
+				wrong_height += data->get_surface_height(Vector3(x * spacing, 0.f, z * spacing)) != data->get_modified_height(Vector2i(x, z));
+			}
+		}
+		EXPECT_EQ(wrong_height, 0);
+		free_test_terrain(terrain);
+	}
+}
+
 void test_regions(Terrain3DData *p_data) {
 	EXPECT_EQ(p_data->get_region_count(), 0);
 
@@ -333,4 +371,5 @@ void test_data(Terrain3D *p_terrain) {
 	test_import(terrain, data);
 	test_change_region_size(terrain, data);
 	free_test_terrain(terrain);
+	test_fractional_spacing(p_terrain);
 }

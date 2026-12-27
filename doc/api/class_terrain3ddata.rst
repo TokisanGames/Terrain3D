@@ -1447,7 +1447,7 @@ See :ref:`vgrid_to_pixelv()<class_Terrain3DData_method_vgrid_to_pixelv>` and :re
 
 Returns the descaled vertex grid for the given global position.
 
-Calculates ``floor(global_position / vertex_spacing)``.
+Calculates ``floor(global_position / vertex_spacing)``, with a small tolerance so the position of a vertex always returns that vertex, despite floating point rounding.
 
 .. |virtual| replace:: :abbr:`virtual (This method should typically be overridden by the user to have any effect.)`
 .. |required| replace:: :abbr:`required (This method is required to be overridden when extending its base class.)`
