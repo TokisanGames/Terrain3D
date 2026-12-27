@@ -284,9 +284,13 @@ inline Ref<Terrain3DRegion> Terrain3DData::get_regionp(const Vector3 &p_global_p
 // Inline Map Functions
 
 // Descale and floor global position to vertex grid
+// The position of a vertex can descale to slightly less than its index, eg. 61 * 1.1 / 1.1, as the position, spacing,
+// and division are each rounded. Raise it by the most that can add up to, or it would floor to the previous vertex.
 inline Vector2i Terrain3DData::world_to_vgrid(const Vector3 &p_global_position) const {
-	return Vector2i(Math::floor(p_global_position.x / _vertex_spacing),
-			Math::floor(p_global_position.z / _vertex_spacing));
+	const real_t tolerance = 2.f * std::numeric_limits<real_t>::epsilon();
+	const real_t x = p_global_position.x / _vertex_spacing;
+	const real_t z = p_global_position.z / _vertex_spacing;
+	return Vector2i(Math::floor(x + std::abs(x) * tolerance), Math::floor(z + std::abs(z) * tolerance));
 }
 
 inline Vector2i Terrain3DData::vgrid_to_pixelv(const Vector2i &p_vgrid) const {

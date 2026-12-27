@@ -733,7 +733,9 @@ real_t Terrain3DData::get_surface_height(const Vector3 &p_global_position) const
 		return get_modified_height(world_to_vgrid(pos_round));
 	} else {
 		// Otherwise, bilinearly interpolate 4 surrounding vertices
-		Vector2i v00 = world_to_vgrid(pos);
+		// Floor without the tolerance in world_to_vgrid(), so the position is always between them
+		const Vector2 pos_descaled = v3v2(pos / step);
+		Vector2i v00 = Vector2i(Math::floor(pos_descaled.x), Math::floor(pos_descaled.y));
 		real_t ht00 = get_modified_height(v00);
 		Vector2i v01 = v00 + Vector2i(0, 1);
 		real_t ht01 = get_modified_height(v01);
@@ -741,7 +743,7 @@ real_t Terrain3DData::get_surface_height(const Vector3 &p_global_position) const
 		real_t ht10 = get_modified_height(v10);
 		Vector2i v11 = v00 + Vector2i(1, 1);
 		real_t ht11 = get_modified_height(v11);
-		return bilerp(ht00, ht01, ht10, ht11, Vector2(v00), Vector2(v11), v3v2(pos / step));
+		return bilerp(ht00, ht01, ht10, ht11, Vector2(v00), Vector2(v11), pos_descaled);
 	}
 }
 
