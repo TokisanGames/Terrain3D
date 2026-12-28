@@ -78,6 +78,7 @@ RID Terrain3DMesher::_generate_mesh(const Vector2i &p_size, const bool p_standar
 		}
 	}
 
+	_mesh_aabbs.push_back(aabb);
 	return _instantiate_mesh(vertices, indices, aabb);
 }
 
@@ -267,6 +268,7 @@ void Terrain3DMesher::_clear_mesh_types() {
 		RS->free_rid(rid);
 	}
 	_mesh_rids.clear();
+	_mesh_aabbs.clear();
 	return;
 }
 
@@ -464,11 +466,11 @@ void Terrain3DMesher::update_aabbs(const real_t p_cull_margin, const Vector2 &p_
 		height_range = p_height_range;
 	}
 	height_range.y += std::abs(height_range.x);
-	for (const RID &rid : _mesh_rids) {
-		AABB aabb = RS->mesh_get_custom_aabb(rid);
+	for (int i = 0; i < _mesh_rids.size(); i++) {
+		AABB aabb = _mesh_aabbs[i];
 		aabb.position.y = height_range.x - cull_margin;
 		aabb.size.y = height_range.y + cull_margin * 2.f;
-		RS->mesh_set_custom_aabb(rid, aabb);
+		RS->mesh_set_custom_aabb(_mesh_rids[i], aabb);
 	}
 	return;
 }

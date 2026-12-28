@@ -52,6 +52,7 @@ private:
 	Ref<Shader> _shader_override; // User's shader we copy code from
 	mutable TypedArray<StringName> _active_params; // All public shader params in the current shader
 	mutable Dictionary _shader_params; // Public shader params saved to disk
+	Dictionary _default_params;
 
 	RID _buffer_material;
 	Ref<Shader> _buffer_shader; // Active buffer shader
