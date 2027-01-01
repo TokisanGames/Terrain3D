@@ -359,6 +359,29 @@ void test_change_region_size(Terrain3D *p_terrain, Terrain3DData *p_data) {
 	EXPECT_TRUE(p_data->validate_region_ptrs());
 }
 
+void test_auto_texture_id(Terrain3D *p_terrain) {
+	if (DisplayServer::get_singleton()->get_name() == "headless") {
+		UtilityFunctions::print("  Skipped auto shader texture ids, which need a compiled shader");
+		return;
+	}
+	Terrain3D *terrain = create_test_terrain(p_terrain, 64);
+	Terrain3DData *data = terrain->get_data();
+	Ref<Terrain3DMaterial> material = terrain->get_material();
+	const Vector3 pos(20.f, 0.f, 20.f);
+	data->add_region_blank(V2I_ZERO);
+	data->set_control(pos, 0);
+	data->set_control_auto(pos, true);
+	material->set_auto_shader_enabled(true);
+	material->set_shader_param("auto_base_texture", 3);
+	material->set_shader_param("auto_overlay_texture", 5);
+	EXPECT_EQ(data->get_texture_id(pos), Vector3(3.f, 5.f, 1.f));
+	material->set_shader_param("auto_base_texture", 4);
+	EXPECT_EQ(data->get_texture_id(pos), Vector3(4.f, 5.f, 1.f));
+	material->set_shader_param("auto_base_texture", Variant());
+	EXPECT_EQ(real_t(material->get_shader_param("auto_base_texture")), real_t(material->property_get_revert("auto_base_texture")));
+	free_test_terrain(terrain);
+}
+
 } // namespace
 
 void test_data(Terrain3D *p_terrain) {
@@ -372,4 +395,5 @@ void test_data(Terrain3D *p_terrain) {
 	test_change_region_size(terrain, data);
 	free_test_terrain(terrain);
 	test_fractional_spacing(p_terrain);
+	test_auto_texture_id(p_terrain);
 }

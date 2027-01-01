@@ -628,7 +628,9 @@ void Terrain3DMaterial::_update_shader() {
 	}
 
 	// Fetch saved shader parameters, converting textures to RIDs
+	_default_params.clear();
 	for (const StringName &param : _active_params) {
+		_default_params[param] = RS->shader_get_parameter_default(get_shader_rid(), param);
 		Variant value = _shader_params[param];
 		if (value.get_type() == Variant::OBJECT) {
 			Ref<Texture> tex = value;
@@ -846,6 +848,7 @@ void Terrain3DMaterial::destroy() {
 	_shader_code.clear();
 	_active_params.clear();
 	_shader_params.clear();
+	_default_params.clear();
 	_generated_dummy.clear();
 	if (_material.is_valid()) {
 		RS->free_rid(_material);
@@ -1367,6 +1370,16 @@ bool Terrain3DMaterial::_set(const StringName &p_name, const Variant &p_property
 // inspector, so be efficient
 bool Terrain3DMaterial::_get(const StringName &p_name, Variant &r_property) const {
 	IS_INIT_COND(!_active_params.has(p_name), Resource::_get(p_name, r_property));
+	// Avoid a RenderingServer sync
+	const Variant value = _shader_params.get(p_name, Variant());
+	if (value.get_type() == Variant::NIL && _default_params.has(p_name)) {
+		r_property = _default_params[p_name];
+		return true;
+	}
+	if (value.get_type() != Variant::NIL && value.get_type() != Variant::OBJECT && value.get_type() != Variant::RID) {
+		r_property = value;
+		return true;
+	}
 	r_property = RS->material_get_param(_material, p_name);
 	// Material server only has RIDs, but inspector needs objects for things like Textures
 	// So if its an RID, return the object

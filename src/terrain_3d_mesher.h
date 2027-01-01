@@ -30,6 +30,7 @@ private:
 	Vector2 _last_target_position = V2_MAX;
 
 	Array _mesh_rids;
+	Vector<AABB> _mesh_aabbs;
 	// LODs -> MeshTypes -> Instances
 	Array _clipmap_rids;
 
