@@ -2,6 +2,7 @@
 # Channel Packer for Terrain3D
 extends RefCounted
 
+const DialogUtil: Script = preload("res://addons/terrain_3d/src/dialog_util.gd")
 const WINDOW_SCENE: String = "res://addons/terrain_3d/menu/channel_packer.tscn"
 const TEMPLATE_PATH: String = "res://addons/terrain_3d/menu/channel_packer_import_template.txt"
 const DRAG_DROP_SCRIPT: String = "res://addons/terrain_3d/menu/channel_packer_dragdrop.gd"
@@ -147,7 +148,7 @@ func pack_textures_popup() -> void:
 func _on_close_requested() -> void:
 	last_file_selected_fn = no_op
 	images = [null, null, null, null, null]
-	window.queue_free()
+	DialogUtil.free_dialog(window)
 	window = null
 
 

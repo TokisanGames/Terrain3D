@@ -2,6 +2,7 @@
 # Directory Setup for Terrain3D
 extends Node
 
+const DialogUtil: Script = preload("res://addons/terrain_3d/src/dialog_util.gd")
 const DIRECTORY_SETUP: String = "res://addons/terrain_3d/menu/directory_setup.tscn"
 
 var plugin: EditorPlugin
@@ -51,7 +52,7 @@ func directory_setup_popup() -> void:
 
 
 func _on_close_requested() -> void:
-	dialog.queue_free()
+	DialogUtil.free_dialog(dialog)
 	dialog = null
 
 
