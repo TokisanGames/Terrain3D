@@ -178,6 +178,8 @@ void test_properties(Terrain3D *p_terrain) {
 	EXPECT_EQ(int(material->get_texture_filtering()), int(Terrain3DMaterial::LINEAR_ANISOTROPIC));
 
 	// Materials don't share settings, so freeing a duplicate or a temporary from a reload doesn't clear them
+	// noise1_scale is only a shader parameter while macro variation is enabled
+	material->set_macro_variation_enabled(true);
 	material->set_shader_param("noise1_scale", .5f);
 	Ref<Terrain3DMaterial> duplicate = material->duplicate();
 	EXPECT_EQ(float(Dictionary(duplicate->get("_shader_parameters")).get("noise1_scale", 0.f)), .5f);
