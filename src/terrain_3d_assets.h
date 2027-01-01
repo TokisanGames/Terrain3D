@@ -66,7 +66,7 @@ public:
 	~Terrain3DAssets() { destroy(); }
 	void initialize(Terrain3D *p_terrain);
 	bool is_initialized() { return _terrain != nullptr; }
-	void uninitialize();
+	void uninitialize(const Terrain3D *p_terrain);
 	void destroy();
 
 	void set_texture_asset(const int p_id, const Ref<Terrain3DTextureAsset> &p_texture);

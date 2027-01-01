@@ -447,7 +447,10 @@ void Terrain3DAssets::initialize(Terrain3D *p_terrain) {
 	update_mesh_list();
 }
 
-void Terrain3DAssets::uninitialize() {
+void Terrain3DAssets::uninitialize(const Terrain3D *p_terrain) {
+	if (_terrain != p_terrain) {
+		return; // Another terrain is using this
+	}
 	LOG(INFO, "Uninitializing assets");
 	_terrain = nullptr;
 }

@@ -830,7 +830,10 @@ void Terrain3DMaterial::initialize(Terrain3D *p_terrain) {
 	update(FULL_REBUILD);
 }
 
-void Terrain3DMaterial::uninitialize() {
+void Terrain3DMaterial::uninitialize(const Terrain3D *p_terrain) {
+	if (_terrain != p_terrain) {
+		return; // Another terrain is using this
+	}
 	LOG(INFO, "Uninitializing material");
 	_terrain = nullptr;
 }

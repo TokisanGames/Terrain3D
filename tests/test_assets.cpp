@@ -2,6 +2,7 @@
 
 #include "terrain_3d.h"
 #include "terrain_3d_assets.h"
+#include "terrain_3d_material.h"
 #include "terrain_3d_mesh_asset.h"
 #include "terrain_3d_texture_asset.h"
 #include "tests.h"
@@ -122,6 +123,40 @@ void test_mesh_settings() {
 	EXPECT_EQ(mesh->get_lod_range(Terrain3DMeshAsset::MAX_LOD_COUNT), -1.f);
 }
 
+// Materials and assets can outlive their terrain, eg. in a cached scene. They must not keep a pointer to
+// it, or the next terrain to use them crashes.
+void test_outliving_terrain(Terrain3D *p_terrain) {
+	Terrain3D *terrain = create_test_terrain(p_terrain);
+	const Ref<Terrain3DMaterial> material = terrain->get_material();
+	const Ref<Terrain3DAssets> assets = terrain->get_assets();
+	EXPECT_TRUE(material->is_initialized() && assets->is_initialized());
+
+	// Terrain freed while in the tree, as with free() in a script
+	memdelete(terrain);
+	EXPECT_FALSE(material->is_initialized());
+	EXPECT_FALSE(assets->is_initialized());
+
+	// Replaced by others
+	terrain = create_test_terrain(p_terrain);
+	terrain->set_material(material);
+	terrain->set_assets(assets);
+	terrain->set_material(Ref<Terrain3DMaterial>());
+	terrain->set_assets(Ref<Terrain3DAssets>());
+	EXPECT_FALSE(material->is_initialized());
+	EXPECT_FALSE(assets->is_initialized());
+
+	// Shared by two terrains, and the one they don't point to is freed
+	terrain->set_material(material);
+	terrain->set_assets(assets);
+	Terrain3D *other = create_test_terrain(p_terrain);
+	other->set_material(material);
+	other->set_assets(assets);
+	free_test_terrain(terrain);
+	EXPECT_TRUE(material->is_initialized());
+	EXPECT_TRUE(assets->is_initialized());
+	free_test_terrain(other);
+}
+
 } // namespace
 
 void test_assets(Terrain3D *p_terrain) {
@@ -130,4 +165,5 @@ void test_assets(Terrain3D *p_terrain) {
 	test_texture_settings();
 	test_mesh_settings();
 	free_test_terrain(terrain);
+	test_outliving_terrain(p_terrain);
 }
