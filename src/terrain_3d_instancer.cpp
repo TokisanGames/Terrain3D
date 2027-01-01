@@ -52,6 +52,7 @@ void Terrain3DInstancer::_process_updates() {
 			}
 		}
 		_queued_updates.clear();
+		_queued_full_updates.clear();
 		_terrain->get_assets()->load_pending_meshes();
 		return;
 	}
@@ -71,6 +72,7 @@ void Terrain3DInstancer::_process_updates() {
 			for (const Vector2i &region_loc : region_locations) {
 				auto pair = Pair<Vector2i, int>(region_loc, queued_mesh);
 				to_process.insert(pair);
+				_queued_full_updates.insert(pair); // Wildcards update every cell
 			}
 		} else {
 			// Else one specific region
@@ -79,6 +81,7 @@ void Terrain3DInstancer::_process_updates() {
 				for (int mesh_id = 0; mesh_id < mesh_count; mesh_id++) {
 					auto pair = Pair<Vector2i, int>(queued_loc, mesh_id);
 					to_process.insert(pair);
+					_queued_full_updates.insert(pair); // Wildcards update every cell
 				}
 			} else {
 				// Specific region + mesh - most common case
@@ -99,13 +102,15 @@ void Terrain3DInstancer::_process_updates() {
 		if (!region->get_instances().has(mesh_id)) {
 			continue;
 		}
-		_update_mmi_by_region(region, mesh_id);
+		_update_mmi_by_region(region, mesh_id, !_queued_full_updates.has(update));
 	}
 	_queued_updates.clear();
+	_queued_full_updates.clear();
 	_terrain->get_assets()->load_pending_meshes();
 }
 
-void Terrain3DInstancer::_update_mmi_by_region(const Terrain3DRegion *p_region, const int p_mesh_id) {
+// If p_modified_only, cells not marked modified that already have their MMIs are skipped
+void Terrain3DInstancer::_update_mmi_by_region(const Terrain3DRegion *p_region, const int p_mesh_id, const bool p_modified_only) {
 	if (!p_region) {
 		LOG(ERROR, "p_region is null");
 		return;
@@ -154,6 +159,15 @@ void Terrain3DInstancer::_update_mmi_by_region(const Terrain3DRegion *p_region, 
 			LOG(EXTREME, "Empty cell in region ", region_loc, " mesh ", p_mesh_id, " cell ", cell, ": destroying MMIs");
 			_destroy_mmi_by_cell(region_loc, p_mesh_id, cell);
 			continue;
+		}
+		// Skip unchanged cells that are already built, e.g. after append_region() added instances elsewhere
+		if (p_modified_only && !modified) {
+			const MeshMMIDict *mesh_mmi_dict = _mmi_rids.getptr(region_loc);
+			const CellMMIDict *cell_mmi_dict = mesh_mmi_dict ? mesh_mmi_dict->getptr(Vector2i(p_mesh_id, _get_master_lod(ma))) : nullptr;
+			const Pair<RID, RID> *rids = cell_mmi_dict ? cell_mmi_dict->getptr(cell) : nullptr;
+			if (rids && rids->first.is_valid() && rids->second.is_valid()) {
+				continue;
+			}
 		}
 		// Clean MMIs f/ LODs not used
 		for (int lod = 0; lod < Terrain3DMeshAsset::MAX_LOD_COUNT; lod++) {
@@ -632,6 +646,7 @@ void Terrain3DInstancer::initialize(Terrain3D *p_terrain) {
 void Terrain3DInstancer::destroy() {
 	IS_DATA_INIT(VOID);
 	_queued_updates.clear();
+	_queued_full_updates.clear();
 	LOG(INFO, "Destroying all MMIs");
 	int mesh_count = _terrain->get_assets()->get_mesh_count();
 	for (int m = 0; m < mesh_count; m++) {
@@ -1100,7 +1115,8 @@ void Terrain3DInstancer::append_region(const Ref<Terrain3DRegion> &p_region, con
 	// Write back dictionary. See above comments
 	p_region->get_instances()[p_mesh_id] = cell_locations;
 	if (p_update) {
-		update_mmis(p_mesh_id, p_region->get_location());
+		// Only the cells modified above need rebuilding
+		_queue_update(p_mesh_id, p_region->get_location(), false, true);
 	}
 }
 
@@ -1385,6 +1401,12 @@ void Terrain3DInstancer::swap_ids(const int p_src_id, const int p_dst_id) {
 // If mesh_id < 0, will do all meshes in the specified region
 // You safely can call multiple times per frame, and select any combo of options without fillling up the queue.
 void Terrain3DInstancer::update_mmis(const int p_mesh_id, const Vector2i &p_region_loc, const bool p_rebuild) {
+	_queue_update(p_mesh_id, p_region_loc, p_rebuild, false);
+}
+
+// As update_mmis(). If p_modified_only, a specific region/mesh pair updates only its modified cells,
+// unless it is also queued without it.
+void Terrain3DInstancer::_queue_update(const int p_mesh_id, const Vector2i &p_region_loc, const bool p_rebuild, const bool p_modified_only) {
 	if (_mode == DISABLED) {
 		LOG(INFO, "Instancer is disabled");
 		return;
@@ -1395,6 +1417,7 @@ void Terrain3DInstancer::update_mmis(const int p_mesh_id, const Vector2i &p_regi
 	// Set to destroy and rebuild everything
 	if (p_rebuild) {
 		_queued_updates.clear();
+		_queued_full_updates.clear();
 		_queued_updates.insert(Pair<Vector2i, int>(V2I_MAX, -2));
 		if (!RS->is_connected("frame_pre_draw", callable_mp(this, &Terrain3DInstancer::_process_updates))) {
 			LOG(DEBUG, "Connecting to RS::frame_pre_draw signal");
@@ -1421,6 +1444,9 @@ void Terrain3DInstancer::update_mmis(const int p_mesh_id, const Vector2i &p_regi
 	}
 	// Else queue up this region/mesh combo
 	_queued_updates.insert(Pair<Vector2i, int>(p_region_loc, mesh_id));
+	if (!p_modified_only) {
+		_queued_full_updates.insert(Pair<Vector2i, int>(p_region_loc, mesh_id));
+	}
 	if (!RS->is_connected("frame_pre_draw", callable_mp(this, &Terrain3DInstancer::_process_updates))) {
 		LOG(DEBUG, "Connecting to RS::frame_pre_draw signal");
 		RS->connect("frame_pre_draw", callable_mp(this, &Terrain3DInstancer::_process_updates));
