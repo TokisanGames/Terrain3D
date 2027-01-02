@@ -171,27 +171,31 @@ real_t ref_get_mesh_vertex_height(const Reference &p_ref, const int32_t p_lod, c
 	return height;
 }
 
-Vector3 ref_get_intersection(const Reference &p_ref, const Vector3 &p_src_pos, const Vector3 &p_direction) {
-	Vector3 direction = p_direction.normalized();
-	if (direction.y < -.99999f) {
-		real_t height = ref_get_surface_height(p_ref, p_src_pos);
-		if (std::isfinite(height)) {
-			return Vector3(p_src_pos.x, height, p_src_pos.z);
-		}
+// Returns true if p_point is the first place the ray meets the surface, or V3_MAX if it doesn't
+bool ref_is_intersection(const Reference &p_ref, const Vector3 &p_src_pos, const Vector3 &p_direction, const Vector3 &p_point) {
+	const Vector3 direction = p_direction.normalized();
+	const real_t height = ref_get_surface_height(p_ref, p_src_pos);
+	if (direction.y < -.99999f && std::isfinite(height)) {
+		return p_point == Vector3(p_src_pos.x, height, p_src_pos.z);
 	}
-	real_t height = ref_get_surface_height(p_ref, p_src_pos);
 	if (height > p_src_pos.y) {
-		return V3_MAX;
+		return p_point == V3_MAX;
 	}
-	Vector3 point = p_src_pos;
-	for (int i = 0; i < 4000; i++) {
-		height = ref_get_surface_height(p_ref, point);
-		if (point.y - height <= 0.f) {
-			return point;
+	// Nothing is hit before the point
+	const real_t tolerance = 0.02f;
+	const real_t distance = p_point == V3_MAX ? 4000.f : p_src_pos.distance_to(p_point);
+	for (real_t d = 0.f; d < distance - tolerance; d += .25f) {
+		const Vector3 pos = p_src_pos + direction * d;
+		if (pos.y < ref_get_surface_height(p_ref, pos) - tolerance) { // False if NAN
+			return false;
 		}
-		point += direction;
 	}
-	return V3_MAX;
+	if (p_point == V3_MAX) {
+		return true;
+	}
+	// The point is on the ray, and just past it is the surface
+	const Vector3 past = p_point + direction * tolerance;
+	return p_point.distance_to(p_src_pos + direction * distance) < tolerance && past.y <= ref_get_surface_height(p_ref, past) + tolerance;
 }
 
 bool same(const real_t p_a, const real_t p_b) {
@@ -325,9 +329,8 @@ void compare_heights(Terrain3D *p_terrain, const String &p_label) {
 		const real_t ground = ref_get_surface_height(ref, src);
 		const Vector3 src_pos = src + Vector3(0.f, (std::isfinite(ground) ? ground : 0.f) + 2.f + rand.randf() * 60.f, 0.f);
 		const Vector3 direction = (i % 8 == 0) ? Vector3(0.f, -1.f, 0.f) : Vector3(rand.randf() - .5f, -.2f - rand.randf(), rand.randf() - .5f);
-		const Vector3 expected = ref_get_intersection(ref, src_pos, direction);
 		const Vector3 got = p_terrain->get_intersection(src_pos, direction, false);
-		intersection.check(same(expected, got), src_pos, expected, got);
+		intersection.check(ref_is_intersection(ref, src_pos, direction, got), src_pos, "the first point on the surface", got);
 	}
 
 	// Bulk reads of rects of various sizes, spanning region edges and empty space
@@ -557,6 +560,78 @@ void time_collision(Terrain3D *p_terrain) {
 	collision->set_mode(original_mode);
 }
 
+// Finds an intersection by checking the surface height every centimeter
+Vector3 ref_intersection(const Terrain3D *p_terrain, const Vector3 &p_src_pos, const Vector3 &p_direction, const real_t p_distance) {
+	for (int i = 1; i * 0.01f < p_distance; i++) {
+		const Vector3 point = p_src_pos + p_direction * (i * 0.01f);
+		if (point.y <= p_terrain->get_data()->get_surface_height(point)) {
+			return point;
+		}
+	}
+	return V3_MAX;
+}
+
+void test_intersection(Terrain3D *p_terrain, const real_t p_vertex_spacing) {
+	Terrain3D *terrain = Terrain3DTests::create_test_terrain(p_terrain, 64, p_vertex_spacing);
+	Terrain3DData *data = terrain->get_data();
+	// Leaves a gap at -1,0, and regions on both sides of the origin
+	for (const Vector2i &loc : { Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-2, 0), Vector2i(0, -1) }) {
+		Terrain3DTests::add_test_region(terrain, loc);
+	}
+	const real_t vs = p_vertex_spacing;
+
+	// Rays in all directions match a brute force search, hits and misses
+	const real_t distance = 200.f * MAX(vs, real_t(1.f));
+	int hits = 0;
+	int wrong = 0;
+	for (int i = 0; i < 48; i++) {
+		const real_t angle = i * 0.77f;
+		const Vector3 src(real_t(20 + i) * vs, 24.f + (i % 5), real_t(50 - i) * vs);
+		const Vector3 dir = Vector3(Math::cos(angle) * vs, -0.2f - 0.1f * (i % 7), Math::sin(angle) * vs).normalized();
+		const Vector3 expected = ref_intersection(terrain, src, dir, distance);
+		const Vector3 actual = terrain->get_intersection(src, dir);
+		if (expected == V3_MAX) {
+			wrong += (actual != V3_MAX && actual.distance_to(src) < distance - 1.f) ? 1 : 0;
+		} else {
+			hits++;
+			wrong += actual.distance_to(expected) > 0.03f ? 1 : 0;
+		}
+	}
+	EXPECT_TRUE(hits > 20);
+	EXPECT_EQ(wrong, 0);
+
+	// The point is on the surface
+	const Vector3 point = terrain->get_intersection(Vector3(10.f * vs, 40.f, 10.f * vs), Vector3(vs, -1.f, .7f * vs));
+	EXPECT_NEAR(point.y, data->get_surface_height(point), 1e-3);
+
+	// A ridge one vertex wide is hit, even if its height was set by a script
+	const Vector3 ridge(40.f * vs, 0.f, 30.f * vs);
+	data->set_height(ridge + Vector3(.5f * vs, 0.f, .5f * vs), 200.f);
+	const Vector3 ridge_point = terrain->get_intersection(Vector3(5.f * vs, 190.f, 30.f * vs), Vector3(1.f, 0.f, 0.f));
+	EXPECT_NEAR(ridge_point.x, ridge.x, vs);
+	EXPECT_NEAR(ridge_point.y, 190.f, 1e-3);
+
+	// Crosses the gap and areas without regions
+	const Vector3 across = terrain->get_intersection(Vector3(-190.f * vs, 100.f, 30.f * vs), Vector3(190.f * vs + 10.f * vs, -100.f, 0.f));
+	EXPECT_TRUE(across != V3_MAX && across.x > 0.f);
+
+	// Holes are passed through
+	const Vector3 src(20.5f * vs, 50.f, 20.5f * vs);
+	const Vector3 slanted(0.01f, -1.f, 0.f);
+	EXPECT_TRUE(terrain->get_intersection(src, slanted) != V3_MAX);
+	for (const Vector2i &v : { Vector2i(20, 20), Vector2i(21, 20), Vector2i(20, 21), Vector2i(21, 21) }) {
+		data->set_control_hole(Vector3((v.x + .5f) * vs, 0.f, (v.y + .5f) * vs), true);
+	}
+	const Vector3 through = terrain->get_intersection(src, slanted);
+	EXPECT_TRUE(through == V3_MAX || through.y < data->get_height(Vector3(23.f * vs, 0.f, 20.f * vs)) - 5.f);
+
+	// No intersection
+	EXPECT_EQ(terrain->get_intersection(Vector3(10.f, 50.f, 10.f), Vector3(0.3f, 1.f, 0.f)), V3_MAX);
+	EXPECT_EQ(terrain->get_intersection(Vector3(10.f, -50.f, 10.f), Vector3(1.f, -1.f, 0.f)), V3_MAX);
+	EXPECT_EQ(terrain->get_intersection(Vector3(1e20f, 50.f, 10.f), Vector3(1.f, -1.f, 0.f)), V3_MAX);
+	Terrain3DTests::free_test_terrain(terrain);
+}
+
 } // namespace
 
 void test_height(Terrain3D *p_terrain) {
@@ -591,4 +666,8 @@ void test_height(Terrain3D *p_terrain) {
 	time_collision(p_terrain);
 	time_bake_mesh(p_terrain);
 	test_region_ptrs(p_terrain);
+
+	test_intersection(p_terrain, 1.f);
+	test_intersection(p_terrain, 0.3f);
+	test_intersection(p_terrain, 2.5f);
 }

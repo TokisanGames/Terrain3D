@@ -51,6 +51,7 @@ public:
 	real_t get_modified_height(const Vector2i &p_vgrid);
 	void get_modified_heights(const Rect2i &p_vgrid_rect, real_t *p_heights);
 	real_t get_surface_height(const Vector3 &p_global_position);
+	bool intersect_ray(const Vector3 &p_src_pos, const Vector3 &p_direction, const real_t p_max_distance, Vector3 &r_point);
 	Vector3 get_normal(const Vector3 &p_global_position);
 	real_t get_mesh_vertex_height(const int32_t p_lod, const Terrain3DData::HeightFilter p_filter, const Vector2i &p_vgrid);
 };
