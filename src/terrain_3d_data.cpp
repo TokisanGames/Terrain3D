@@ -817,6 +817,26 @@ bool Terrain3DData::is_in_slope(const Vector3 &p_global_position, const Vector2 
 	return (slope_range.x <= slope_angle_degrees) && (slope_angle_degrees <= slope_range.y);
 }
 
+// Returns 0 outside of p_slope_range, and fades up to 1 within a fixed margin inside of it, so tools that
+// blend have soft edges without affecting slopes outside of the range. Ends at 0 or 90 degrees don't fade.
+real_t Terrain3DData::get_slope_fade(const Vector3 &p_global_position, const Vector2 &p_slope_range) const {
+	const real_t FADE_MARGIN = 5.f; // Degrees
+	const Vector2 slope_range = CLAMP(p_slope_range, V2_ZERO, V2(90.f));
+	if (slope_range.y - slope_range.x > 89.99f) {
+		return 1.f;
+	}
+	const Vector3 normal = get_normal(p_global_position);
+	if (!normal.is_finite()) {
+		return 0.f;
+	}
+	const real_t slope = Math::rad_to_deg(normal.angle_to(V3_UP));
+	// Narrow ranges still reach full strength in the middle
+	const real_t margin = MAX(MIN(FADE_MARGIN, (slope_range.y - slope_range.x) * .5f), real_t(CMP_EPSILON));
+	const real_t low = slope_range.x > 0.f ? (slope - slope_range.x) / margin : 1.f;
+	const real_t high = slope_range.y < 90.f ? (slope_range.y - slope) / margin : 1.f;
+	return smoothstep(0.f, 1.f, CLAMP(MIN(low, high), real_t(0.f), real_t(1.f)));
+}
+
 /**
  * Returns:
  * X = base index

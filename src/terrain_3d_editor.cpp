@@ -347,8 +347,17 @@ void Terrain3DEditor::_operate_map(const Vector3 &p_global_position, const real_
 
 				switch (_tool) {
 					case TEXTURE: {
-						if (!data->is_in_slope(brush_global_position, slope_range)) {
-							continue;
+						if (_operation == REPLACE) {
+							if (!data->is_in_slope(brush_global_position, slope_range)) {
+								continue;
+							}
+						} else {
+							// Blend softly at the edges of the slope range
+							const real_t slope_fade = data->get_slope_fade(brush_global_position, slope_range);
+							if (slope_fade <= 0.f) {
+								continue;
+							}
+							brush_alpha *= slope_fade;
 						}
 						if (texture_asset_ids.is_empty()) {
 							continue;
@@ -525,9 +534,12 @@ void Terrain3DEditor::_operate_map(const Vector3 &p_global_position, const real_
 						continue;
 					}
 				}
-				if (!data->is_in_slope(brush_global_position, slope_range)) {
+				// Blend softly at the edges of the slope range
+				const real_t slope_fade = data->get_slope_fade(brush_global_position, slope_range);
+				if (slope_fade <= 0.f) {
 					continue;
 				}
+				brush_alpha *= slope_fade;
 				switch (_tool) {
 					case COLOR:
 						switch (_operation) {

@@ -171,6 +171,7 @@ public:
 	real_t get_region_blend(const Vector2 &p_uv2) const;
 	Vector3 get_normal(const Vector3 &p_global_position) const;
 	bool is_in_slope(const Vector3 &p_global_position, const Vector2 &p_slope_range, const Vector3 &p_normal = V3_ZERO) const;
+	real_t get_slope_fade(const Vector3 &p_global_position, const Vector2 &p_slope_range) const;
 
 	// Control Map
 	void set_control(const Vector3 &p_global_position, const uint32_t p_control);

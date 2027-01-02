@@ -80,7 +80,9 @@ Most other options are self explanatory. See [Foliage Instancing](instancer.md) 
 
 ### Slope Range Filter
 
-The slope filter on the settings bar allows you to paint by slope. If the slope filter is 0-45 degrees, then it will paint if the slope of the ground is 45 degrees or less. 
+The slope filter on the settings bar allows you to paint by slope. If the slope filter is 0-45 degrees, then it will paint if the slope of the ground is 45 degrees or less.
+
+**Spray**, **Color**, and **Wetness** fade out over the last 5 degrees inside the range, for soft edges. They never paint outside of the range. **Paint** and **Instancer** apply fully within the range.
 
 Don't confuse this with the slope sculpting tool on the left toolbar.
 
